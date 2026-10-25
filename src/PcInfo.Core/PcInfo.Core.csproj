@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Ядро без WPF и без Windows API: разбор ответов источников, единицы, отчёт,
+       история датчиков, разбор таблиц портов, тесты диска и памяти на абстракциях.
+       Всё, что здесь, проверяется законами на поддельных источниках. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>12.0</LangVersion>
+    <RootNamespace>PcInfo.Core</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,280 @@
+using System.Collections.ObjectModel;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using PcInfo.App.Services;
+using PcInfo.Core;
+using PcInfo.Core.Sensors;
+using PcInfo.Core.Settings;
+
+namespace PcInfo.App.ViewModels;
+
+/// <summary>Строка датчика: значение, мин/макс за окно, точки графика.</summary>
+public sealed partial class SensorRowVm : ObservableObject
+{
+    public SensorRowVm(SensorReading r)
+    {
+        Id = r.Id;
+        Reading = r;
+    }
+
+    public string Id { get; }
+    [ObservableProperty] private SensorReading _reading;
+    [ObservableProperty] private string _valueText = "-";
+    [ObservableProperty] private string _rangeText = "";
+    [ObservableProperty] private IReadOnlyList<SensorPoint> _points = Array.Empty<SensorPoint>();
+    [ObservableProperty] private bool _isHot;
+    [ObservableProperty] private bool _isSelected;
+    [ObservableProperty] private string _kindText = "";
+
+    public string Name => Reading.Name;
+}
+
+/// <summary>Устройство и его датчики.</summary>
+public sealed class SensorGroupVm(string device, DeviceKind kind)
+{
+    public string Device { get; } = device;
+    public DeviceKind Kind { get; } = kind;
+    public ObservableCollection<SensorRowVm> Rows { get; } = new();
+}
+
+/// <summary>
+/// Датчики: опрос раз в секунду в фоне, история за 5 минут, перегрев один раз на эпизод.
+/// Строки не пересоздаются на каждом кадре - обновляются на месте (урок ленты истории
+/// Paint: пересоздание сотни строк на кадр вешало окно).
+/// </summary>
+public sealed partial class SensorsViewModel : ObservableObject, IDisposable
+{
+    private readonly AppServices _services;
+    private readonly Func<AppSettings> _settings;
+    private readonly Action<AppSettings> _save;
+    private readonly Dictionary<string, SensorRowVm> _rows = new(StringComparer.Ordinal);
+    private ISensorSource? _source;
+    private DispatcherTimer? _timer;
+    private bool _busy;
+
+    public SensorsViewModel(AppServices services, Func<AppSettings> settings, Action<AppSettings> save)
+    {
+        _services = services;
+        _settings = settings;
+        _save = save;
+        History = new SensorHistory(300, 600);
+        Monitor = new OverheatMonitor(settings().Limits);
+        var l = settings().Limits;
+        _cpuLimit = Fmt(l.Cpu);
+        _gpuLimit = Fmt(l.Gpu);
+        _storageLimit = Fmt(l.Storage);
+        _boardLimit = Fmt(l.Board);
+        Loc.Instance.Changed += Relabel;
+    }
+
+    public SensorHistory History { get; }
+    public OverheatMonitor Monitor { get; }
+    public ObservableCollection<SensorGroupVm> Groups { get; } = new();
+
+    [ObservableProperty] private SensorStatus? _status;
+    [ObservableProperty] private string _statusText = "";
+    [ObservableProperty] private string _driverText = "";
+    [ObservableProperty] private bool _driverMissing;
+    [ObservableProperty] private string? _alertText;
+    [ObservableProperty] private bool _isPaused;
+    [ObservableProperty] private SensorRowVm? _selected;
+    [ObservableProperty] private IReadOnlyList<SensorPoint> _selectedPoints = Array.Empty<SensorPoint>();
+    [ObservableProperty] private string _selectedTitle = "";
+    [ObservableProperty] private string _selectedUnit = "";
+    [ObservableProperty] private double _now;
+    [ObservableProperty] private string _cpuLimit;
+    [ObservableProperty] private string _gpuLimit;
+    [ObservableProperty] private string _storageLimit;
+    [ObservableProperty] private string _boardLimit;
+
+    /// <summary>Всего предупреждений с запуска (для законов и для звука).</summary>
+    public int AlertCount { get; private set; }
+
+    public event Action<OverheatAlert>? Alert;
+
+    private static string Fmt(double v) => v.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+
+    public void Start()
+    {
+        if (_source is not null) return;
+        try { _source = _services.Sensors(); }
+        catch (Exception e)
+        {
+            Status = new SensorStatus(false, e.Message, false, _services.IsAdmin());
+            UpdateStatus();
+            return;
+        }
+        Status = _source.Status;
+        UpdateStatus();
+        if (_services.LiveSensors)
+        {
+            _timer = new DispatcherTimer { Interval = _services.SensorInterval };
+            _timer.Tick += async (_, _) => await TickAsync();
+            _timer.Start();
+            _ = TickAsync();
+        }
+    }
+
+    /// <summary>Один опрос: чтение в фоне, применение на потоке окна.</summary>
+    public async Task TickAsync()
+    {
+        if (_busy || IsPaused || _source is null) return;
+        _busy = true;
+        try
+        {
+            var src = _source;
+            var readings = await Task.Run(() =>
+            {
+                try { return src.Read(); }
+                catch { return (IReadOnlyList<SensorReading>)Array.Empty<SensorReading>(); }
+            });
+            Apply(_services.Clock(), readings);
+        }
+        finally { _busy = false; }
+    }
+
+    /// <summary>Применить кадр показаний (тесты зовут напрямую с ускоренным временем).</summary>
+    public void Apply(double t, IReadOnlyList<SensorReading> readings)
+    {
+        History.Add(t, readings);
+        Now = History.Now;
+        foreach (var a in Monitor.Check(readings))
+        {
+            AlertCount++;
+            AlertText = Strings.F("Sensors.Overheat", Loc.Instance.Lang, $"{a.Sensor.Device} / {a.Sensor.Name}",
+                Units.Celsius(a.Sensor.Value, Loc.Instance.Lang), Units.Celsius(a.Limit, Loc.Instance.Lang));
+            Alert?.Invoke(a);
+        }
+        if (Monitor.Hot.Count == 0) AlertText = null;
+
+        // Пропавшие из истории датчики - убрать из окна.
+        var alive = History.Ids.ToHashSet(StringComparer.Ordinal);
+        foreach (var gone in _rows.Keys.Where(k => !alive.Contains(k)).ToList())
+        {
+            var row = _rows[gone];
+            _rows.Remove(gone);
+            foreach (var g in Groups) g.Rows.Remove(row);
+        }
+        foreach (var g in Groups.Where(g => g.Rows.Count == 0).ToList()) Groups.Remove(g);
+
+        foreach (var id in History.Ids)
+        {
+            var last = History.Last(id)!;
+            if (!_rows.TryGetValue(id, out var row))
+            {
+                row = new SensorRowVm(last);
+                _rows[id] = row;
+                var group = Groups.FirstOrDefault(g => g.Device == last.Device);
+                if (group is null)
+                {
+                    group = new SensorGroupVm(last.Device, last.DeviceKind);
+                    Groups.Add(group);
+                }
+                group.Rows.Add(row);
+            }
+            row.Reading = last;
+            row.ValueText = Format(last.Value, last.Kind);
+            var range = History.Range(id);
+            row.RangeText = range is { } r ? $"{Format(r.Min, last.Kind)} … {Format(r.Max, last.Kind)}" : "";
+            row.Points = History.Points(id);
+            row.IsHot = Monitor.Hot.Contains(id);
+            row.KindText = Strings.T("Kind." + last.Kind, Loc.Instance.Lang);
+        }
+        if (Selected is null || !_rows.ContainsKey(Selected.Id))
+            Select(_rows.Values.FirstOrDefault(r => r.Reading.Kind == SensorKind.Temperature && r.Reading.DeviceKind == DeviceKind.Cpu)
+                   ?? _rows.Values.FirstOrDefault(r => r.Reading.Kind == SensorKind.Temperature)
+                   ?? _rows.Values.FirstOrDefault());
+        else
+            SelectedPoints = Selected.Points;
+    }
+
+    [RelayCommand]
+    public void Select(SensorRowVm? row)
+    {
+        if (Selected is not null) Selected.IsSelected = false;
+        Selected = row;
+        if (row is null)
+        {
+            SelectedPoints = Array.Empty<SensorPoint>();
+            SelectedTitle = "";
+            return;
+        }
+        row.IsSelected = true;
+        SelectedPoints = row.Points;
+        SelectedTitle = $"{row.Reading.Device} / {row.Reading.Name}";
+        SelectedUnit = Unit(row.Reading.Kind, Loc.Instance.Lang);
+    }
+
+    [RelayCommand]
+    private void TogglePause() => IsPaused = !IsPaused;
+
+    /// <summary>Пороги из полей: мусор - прежнее значение, вне 30..120 - к краю.</summary>
+    [RelayCommand]
+    public void ApplyLimits()
+    {
+        var old = _settings().Limits;
+        double P(string s, double fallback) =>
+            double.TryParse(s.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v)
+                ? Thresholds.Clamp(v, fallback) : fallback;
+        var limits = new Thresholds(P(CpuLimit, old.Cpu), P(GpuLimit, old.Gpu), P(StorageLimit, old.Storage), P(BoardLimit, old.Board));
+        Monitor.Limits = limits;
+        CpuLimit = Fmt(limits.Cpu);
+        GpuLimit = Fmt(limits.Gpu);
+        StorageLimit = Fmt(limits.Storage);
+        BoardLimit = Fmt(limits.Board);
+        _save(_settings() with { Limits = limits });
+    }
+
+    public static string Unit(SensorKind k, Lang lang) => k switch
+    {
+        SensorKind.Temperature => "°C",
+        SensorKind.Load => "%",
+        SensorKind.Clock => lang == Lang.Ru ? "МГц" : "MHz",
+        SensorKind.Fan => lang == Lang.Ru ? "об/мин" : "RPM",
+        SensorKind.Power => lang == Lang.Ru ? "Вт" : "W",
+        _ => "",
+    };
+
+    public static string Format(double? v, SensorKind k)
+    {
+        if (v is not { } x || !double.IsFinite(x)) return "-";
+        var lang = Loc.Instance.Lang;
+        var digits = k is SensorKind.Power or SensorKind.Other ? 1 : 0;
+        var u = Unit(k, lang);
+        return Units.Number(x, digits, lang) + (u.Length > 0 ? (k == SensorKind.Load ? " %" : " " + u) : "");
+    }
+
+    private void UpdateStatus()
+    {
+        var lang = Loc.Instance.Lang;
+        var s = Status;
+        if (s is null) return;
+        StatusText = !s.Started ? Strings.F("Sensors.Unavailable", lang, s.Error ?? "?")
+                   : !s.IsAdmin ? Strings.T("Sensors.NoAdmin", lang)
+                   : "";
+        DriverMissing = s.Started && !s.DriverInstalled;
+        DriverText = s.DriverInstalled ? Strings.T("Sensors.Driver.Ok", lang) : Strings.T("Sensors.NoDriver", lang);
+    }
+
+    private void Relabel()
+    {
+        UpdateStatus();
+        foreach (var r in _rows.Values)
+        {
+            r.ValueText = Format(r.Reading.Value, r.Reading.Kind);
+            r.KindText = Strings.T("Kind." + r.Reading.Kind, Loc.Instance.Lang);
+        }
+        if (Selected is not null) SelectedUnit = Unit(Selected.Reading.Kind, Loc.Instance.Lang);
+    }
+
+    public void Dispose()
+    {
+        Loc.Instance.Changed -= Relabel;
+        _timer?.Stop();
+        _timer = null;
+        try { _source?.Dispose(); }
+        catch { /* библиотека датчиков при закрытии иногда бросает - закрытию это не мешает */ }
+        _source = null;
+    }
+}

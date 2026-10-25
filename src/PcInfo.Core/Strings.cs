@@ -1,0 +1,203 @@
+namespace PcInfo.Core;
+
+/// <summary>
+/// Все подписи программы на двух языках. Один словарь на окно и на отчёт; закон
+/// StringsLaws: у каждого ключа есть оба перевода, без длинного тире.
+/// </summary>
+public static class Strings
+{
+    private static readonly Dictionary<string, (string Ru, string En)> Table = new(StringComparer.Ordinal)
+    {
+        // Окно
+        ["App.Title"] = ("Сведения о ПК", "PC Info"),
+        ["Nav.Hardware"] = ("Железо", "Hardware"),
+        ["Nav.Sensors"] = ("Датчики", "Sensors"),
+        ["Nav.Ports"] = ("Порты и устройства", "Ports and devices"),
+        ["Nav.Tests"] = ("Тесты", "Tests"),
+        ["Nav.Report"] = ("Отчёт", "Report"),
+        ["Top.Theme"] = ("Тема", "Theme"),
+        ["Top.Language"] = ("Язык", "Language"),
+        ["Top.Refresh"] = ("Обновить", "Refresh"),
+        ["Top.Copy"] = ("Копировать", "Copy"),
+        ["Top.Copied"] = ("Скопировано", "Copied"),
+        ["Admin.Yes"] = ("Запущено от администратора", "Running as administrator"),
+        ["Admin.No"] = ("Без прав администратора", "Not elevated"),
+        ["Admin.Restart"] = ("Перезапустить от администратора", "Restart as administrator"),
+        ["Admin.Restart.Hint"] = ("Часть датчиков и SMART дисков Windows отдаёт только администратору", "Windows shows some sensors and disk SMART data only to administrators"),
+        ["Admin.Restart.Failed"] = ("Перезапуск отменён", "Restart was cancelled"),
+        ["Loading"] = ("Собираю сведения...", "Collecting data..."),
+        ["Window.Min"] = ("Свернуть", "Minimize"),
+        ["Window.Max"] = ("Развернуть", "Maximize"),
+        ["Window.Close"] = ("Закрыть", "Close"),
+
+        // Разделы железа
+        ["Sec.cpu"] = ("Процессор", "Processor"),
+        ["Sec.gpu"] = ("Видеокарта", "Graphics"),
+        ["Sec.memory"] = ("Память", "Memory"),
+        ["Sec.disks"] = ("Диски", "Disks"),
+        ["Sec.smart"] = ("SMART дисков", "Disk SMART"),
+        ["Sec.board"] = ("Материнская плата", "Motherboard"),
+        ["Sec.monitors"] = ("Мониторы", "Monitors"),
+        ["Sec.windows"] = ("Windows", "Windows"),
+
+        ["Note.NeedsAdmin"] = ("нужен запуск от администратора", "run as administrator to see this"),
+        ["Note.NotAvailable"] = ("Windows не отдаёт эти сведения", "Windows does not report this"),
+        ["Note.ReadError"] = ("не удалось прочитать", "could not be read"),
+        ["Note.Nothing"] = ("Ничего не найдено", "Nothing found"),
+
+        ["Row.Model"] = ("Модель", "Model"),
+        ["Row.Vendor"] = ("Производитель", "Manufacturer"),
+        ["Row.Cores"] = ("Ядра / потоки", "Cores / threads"),
+        ["Row.MaxClock"] = ("Базовая частота", "Base clock"),
+        ["Row.CurClock"] = ("Текущая частота", "Current clock"),
+        ["Row.Cache"] = ("Кэш L2 / L3", "Cache L2 / L3"),
+        ["Row.Socket"] = ("Сокет", "Socket"),
+        ["Row.Vram"] = ("Видеопамять", "Video memory"),
+        ["Row.Vram.Wmi"] = ("по WMI, может быть меньше настоящей", "from WMI, may be lower than real"),
+        ["Row.Driver"] = ("Драйвер", "Driver"),
+        ["Row.Mode"] = ("Режим экрана", "Display mode"),
+        ["Row.Total"] = ("Всего", "Total"),
+        ["Row.Slots"] = ("Слоты", "Slots"),
+        ["Row.Slots.Used"] = ("занято {0} из {1}", "{0} of {1} used"),
+        ["Row.MaxMemory"] = ("Максимум платы", "Board maximum"),
+        ["Row.Capacity"] = ("Объём", "Capacity"),
+        ["Row.Speed"] = ("Частота", "Speed"),
+        ["Row.Speed.Configured"] = ("работает на {0}", "running at {0}"),
+        ["Row.Type"] = ("Тип", "Type"),
+        ["Row.Part"] = ("Модель планки", "Part number"),
+        ["Row.Size"] = ("Объём", "Size"),
+        ["Row.Bus"] = ("Подключение", "Interface"),
+        ["Row.Health"] = ("Состояние", "Health"),
+        ["Row.Firmware"] = ("Прошивка", "Firmware"),
+        ["Row.Temperature"] = ("Температура", "Temperature"),
+        ["Row.Wear"] = ("Износ", "Wear"),
+        ["Row.PowerOn"] = ("Наработка", "Power-on time"),
+        ["Row.Errors"] = ("Ошибки чтения / записи", "Read / write errors"),
+        ["Row.Smart"] = ("SMART", "SMART"),
+        ["Row.Board"] = ("Плата", "Board"),
+        ["Row.Revision"] = ("Ревизия", "Revision"),
+        ["Row.Bios"] = ("BIOS", "BIOS"),
+        ["Row.System"] = ("Компьютер", "System"),
+        ["Row.Diagonal"] = ("Диагональ", "Diagonal"),
+        ["Row.Native"] = ("Родное разрешение", "Native resolution"),
+        ["Row.Current"] = ("Сейчас", "Current"),
+        ["Row.Year"] = ("Год выпуска", "Year"),
+        ["Row.Primary"] = ("основной", "primary"),
+        ["Row.Edition"] = ("Выпуск", "Edition"),
+        ["Row.Version"] = ("Версия", "Version"),
+        ["Row.Build"] = ("Сборка", "Build"),
+        ["Row.Arch"] = ("Разрядность", "Architecture"),
+        ["Row.Installed"] = ("Установлена", "Installed"),
+        ["Row.RamVisible"] = ("Доступно памяти", "Usable memory"),
+        ["Media.Hdd"] = ("HDD", "HDD"),
+        ["Media.Ssd"] = ("SSD", "SSD"),
+        ["Media.Scm"] = ("SCM", "SCM"),
+        ["Health.ok"] = ("исправен", "healthy"),
+        ["Health.warning"] = ("есть предупреждения", "warning"),
+        ["Health.bad"] = ("неисправен", "unhealthy"),
+
+        // Датчики
+        ["Sensors.Title"] = ("Температуры и нагрузка", "Temperatures and load"),
+        ["Sensors.Window"] = ("последние 5 минут", "last 5 minutes"),
+        ["Sensors.None"] = ("Датчики пока не прочитаны", "No sensor readings yet"),
+        ["Sensors.Unavailable"] = ("Библиотека датчиков не запустилась: {0}", "The sensor library did not start: {0}"),
+        ["Sensors.NoAdmin"] = ("Без прав администратора видно: нагрузку процессора и видеокарты, частоты, температуру видеокарты и NVMe-дисков (не всегда). Температуры ядер процессора, платы и вентиляторы - только от администратора.", "Without administrator rights you see: CPU and GPU load, clocks, GPU and NVMe temperatures (not always). CPU core, motherboard temperatures and fans need administrator rights."),
+        ["Sensors.NoDriver"] = ("Драйвер датчиков PawnIO не установлен: температуры процессора и платы недоступны даже администратору.", "The PawnIO sensor driver is not installed: CPU and motherboard temperatures are unavailable even to administrators."),
+        ["Sensors.Driver.Ok"] = ("Драйвер датчиков PawnIO установлен", "PawnIO sensor driver is installed"),
+        ["Sensors.Overheat"] = ("Перегрев: {0} - {1} (порог {2})", "Overheating: {0} - {1} (limit {2})"),
+        ["Sensors.Thresholds"] = ("Пороги перегрева", "Overheat limits"),
+        ["Sensors.Threshold.Cpu"] = ("Процессор", "Processor"),
+        ["Sensors.Threshold.Gpu"] = ("Видеокарта", "Graphics"),
+        ["Sensors.Threshold.Storage"] = ("Диски", "Disks"),
+        ["Sensors.Threshold.Board"] = ("Плата", "Motherboard"),
+        ["Sensors.Pause"] = ("Пауза", "Pause"),
+        ["Sensors.Resume"] = ("Продолжить", "Resume"),
+        ["Kind.Temperature"] = ("Температура", "Temperature"),
+        ["Kind.Load"] = ("Нагрузка", "Load"),
+        ["Kind.Clock"] = ("Частота", "Clock"),
+        ["Kind.Fan"] = ("Вентилятор", "Fan"),
+        ["Kind.Power"] = ("Мощность", "Power"),
+        ["Kind.Other"] = ("Другое", "Other"),
+
+        // Порты
+        ["Ports.Usb"] = ("USB-устройства", "USB devices"),
+        ["Ports.Listening"] = ("Сетевые порты, которые слушают", "Listening network ports"),
+        ["Ports.Connections"] = ("Подключения", "Connections"),
+        ["Ports.ShowConnections"] = ("Показать подключения", "Show connections"),
+        ["Ports.HideConnections"] = ("Скрыть подключения", "Hide connections"),
+        ["Ports.Proto"] = ("Протокол", "Protocol"),
+        ["Ports.Address"] = ("Адрес", "Address"),
+        ["Ports.Port"] = ("Порт", "Port"),
+        ["Ports.Remote"] = ("Куда", "Remote"),
+        ["Ports.State"] = ("Состояние", "State"),
+        ["Ports.Process"] = ("Программа", "Program"),
+        ["Ports.Pid"] = ("PID", "PID"),
+        ["Ports.Path"] = ("Путь", "Path"),
+        ["Ports.Gone"] = ("процесс уже завершился", "process has exited"),
+        ["Ports.Hidden"] = ("скрыт системой", "hidden by Windows"),
+        ["Ports.ReadOnly"] = ("Только просмотр: программа ничего не закрывает и не блокирует.", "View only: the program never closes or blocks anything."),
+        ["Ports.Filter"] = ("Фильтр", "Filter"),
+        ["Usb.Speed"] = ("Скорость", "Speed"),
+        ["Usb.Power"] = ("Питание", "Power"),
+        ["Usb.Speed.Low"] = ("USB 1.0, 1,5 Мбит/с", "USB 1.0, 1.5 Mbit/s"),
+        ["Usb.Speed.Full"] = ("USB 1.1, 12 Мбит/с", "USB 1.1, 12 Mbit/s"),
+        ["Usb.Speed.High"] = ("USB 2.0, 480 Мбит/с", "USB 2.0, 480 Mbit/s"),
+        ["Usb.Speed.Super"] = ("USB 3.x, 5 Гбит/с", "USB 3.x, 5 Gbit/s"),
+        ["Usb.Speed.SuperPlus"] = ("USB 3.x, 10 Гбит/с и выше", "USB 3.x, 10 Gbit/s or more"),
+        ["Usb.Problem"] = ("неполадка (код {0})", "problem (code {0})"),
+        ["Usb.Disconnected"] = ("не подключено", "not connected"),
+        ["Usb.Count"] = ("{0} устройств", "{0} devices"),
+
+        // Тесты
+        ["Tests.Disk"] = ("Тест диска", "Disk test"),
+        ["Tests.Memory"] = ("Тест памяти", "Memory test"),
+        ["Tests.Folder"] = ("Папка для временного файла", "Folder for the temporary file"),
+        ["Tests.Choose"] = ("Выбрать...", "Choose..."),
+        ["Tests.FileSize"] = ("Размер файла", "File size"),
+        ["Tests.Start"] = ("Начать", "Start"),
+        ["Tests.Cancel"] = ("Отменить", "Cancel"),
+        ["Tests.Cancelled"] = ("Отменено", "Cancelled"),
+        ["Tests.Running"] = ("Идёт: {0}", "Running: {0}"),
+        ["Tests.Done"] = ("Готово", "Done"),
+        ["Tests.Failed"] = ("Ошибка: {0}", "Error: {0}"),
+        ["Tests.SeqWrite"] = ("Последовательная запись", "Sequential write"),
+        ["Tests.SeqRead"] = ("Последовательное чтение", "Sequential read"),
+        ["Tests.RndWrite"] = ("Случайная запись 4 КБ", "Random write 4 KB"),
+        ["Tests.RndRead"] = ("Случайное чтение 4 КБ", "Random read 4 KB"),
+        ["Tests.Disk.Note"] = ("Файл создаётся в выбранной папке без кэша Windows и удаляется после теста, даже при отмене.", "The file is created in the chosen folder without the Windows cache and is deleted after the test, even when cancelled."),
+        ["Tests.Disk.NoSpace"] = ("Мало места: нужно {0}, свободно {1}", "Not enough space: need {0}, free {1}"),
+        ["Tests.Mem.Note"] = ("Это не полный тест памяти (как memtest): замер скорости и короткая проверка своего буфера.", "This is not a full memory test (like memtest): a speed measurement and a short check of its own buffer."),
+        ["Tests.Mem.Copy"] = ("Копирование", "Copy"),
+        ["Tests.Mem.Read"] = ("Чтение", "Read"),
+        ["Tests.Mem.Write"] = ("Запись", "Write"),
+        ["Tests.Mem.Latency"] = ("Задержка", "Latency"),
+        ["Tests.Mem.Check"] = ("Проверка буфера", "Buffer check"),
+        ["Tests.Mem.CheckOk"] = ("ошибок нет ({0})", "no errors ({0})"),
+        ["Tests.Mem.CheckBad"] = ("НАЙДЕНЫ ОШИБКИ: {0}", "ERRORS FOUND: {0}"),
+        ["Tests.Mem.Size"] = ("Размер буфера", "Buffer size"),
+        ["Tests.Iops"] = ("{0} опер./с", "{0} IOPS"),
+
+        // Отчёт
+        ["Report.Title"] = ("Мой ПК", "My PC"),
+        ["Report.Intro"] = ("Отчёт без серийных номеров, MAC-адресов, UUID, имени пользователя и имени компьютера.", "A report without serial numbers, MAC addresses, UUIDs, user name or computer name."),
+        ["Report.SavePng"] = ("Сохранить картинкой (PNG)", "Save as image (PNG)"),
+        ["Report.SaveText"] = ("Сохранить текстом (Markdown)", "Save as text (Markdown)"),
+        ["Report.CopyText"] = ("Копировать текст", "Copy text"),
+        ["Report.Saved"] = ("Сохранено: {0}", "Saved: {0}"),
+        ["Report.Generated"] = ("Составлено программой «Сведения о ПК» {0}", "Made with PC Info {0}"),
+    };
+
+    public static IReadOnlyCollection<string> Keys => Table.Keys;
+
+    /// <summary>Подпись по ключу. Неизвестный ключ - сам ключ (видно сразу, но не падает).</summary>
+    public static string T(string key, Lang lang) =>
+        Table.TryGetValue(key, out var v) ? (lang == Lang.Ru ? v.Ru : v.En) : key;
+
+    public static string F(string key, Lang lang, params object?[] args) =>
+        string.Format(Units.Culture(lang), T(key, lang), args);
+
+    public static (string Ru, string En) Pair(string key) => Table[key];
+
+    public static Lang ParseLang(string? s) =>
+        string.Equals(s?.Trim(), "en", StringComparison.OrdinalIgnoreCase) ? Lang.En : Lang.Ru;
+}
