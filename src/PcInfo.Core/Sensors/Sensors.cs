@@ -7,6 +7,25 @@ public enum DeviceKind { Cpu, Gpu, Storage, Board, Memory, Other }
 /// <summary>Одно показание. Value = null - датчик есть, но сейчас молчит (бывает без прав).</summary>
 public sealed record SensorReading(string Id, string Device, DeviceKind DeviceKind, string Name, SensorKind Kind, double? Value);
 
+/// <summary>
+/// Датчики-пороги. У NVMe библиотека отдаёт «Warning Temperature» и «Critical Temperature» тем же типом, что и
+/// температуру, но это постоянные пороги из паспорта диска (SMART WCTEMP/CCTEMP), а не показания: 99 °C у
+/// холодного диска выглядели перегревом (Алексей 25.10: «точно ли у меня что-то настолько горячее?»).
+/// </summary>
+public static class SensorRules
+{
+    public static bool IsThreshold(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return false;
+        var n = name.ToLowerInvariant();
+        return n.Contains("warning temperature") || n.Contains("critical temperature")
+            || n.Contains("temperature limit") || n.Contains("tjmax") || n.Contains("tj max");
+    }
+
+    /// <summary>Ключ подписи типа устройства для заголовка группы («Накопитель · AGI1T0G43AI818»).</summary>
+    public static string DeviceKey(DeviceKind kind) => "Device." + kind;
+}
+
 /// <summary>Что с библиотекой датчиков: запустилась ли, есть ли драйвер, права.</summary>
 public sealed record SensorStatus(bool Started, string? Error, bool DriverInstalled, bool IsAdmin);
 
@@ -174,6 +193,7 @@ public sealed class OverheatMonitor
         foreach (var r in readings)
         {
             if (r is null || r.Kind != SensorKind.Temperature || r.Value is not { } v || !double.IsFinite(v)) continue;
+            if (SensorRules.IsThreshold(r.Name)) continue;
             if (LimitFor(r.DeviceKind) is not { } limit) continue;
             if (_hot.Contains(r.Id))
             {

@@ -56,7 +56,7 @@ install it, it only shows whether it is installed.
 
 ## Checks
 
-155 xUnit laws: random and broken WMI answers never crash collection, EDID and port tables round-trip, units
+157 xUnit laws: random and broken WMI answers never crash collection, EDID and port tables round-trip, units
 and rounding, two hours of accelerated sensor history do not grow, one overheat warning per episode, the test
 file is always deleted, the report has nothing private; the window is checked by off-screen renders in all
 five themes, wide and narrow, in two languages (font size, WCAG AA contrast of what is drawn, clipping,

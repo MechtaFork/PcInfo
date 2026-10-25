@@ -76,7 +76,16 @@
                     <DataTemplate>
                         <Border Style="{StaticResource Card}" Margin="0">
                             <StackPanel>
-                                <TextBlock Style="{StaticResource GroupTitle}" Text="{Binding Device}" Margin="0,0,0,6"/>
+                                <TextBlock Style="{StaticResource GroupTitle}" Margin="0,0,0,6" TextWrapping="Wrap">
+                                    <TextBlock.Text>
+                                        <MultiBinding>
+                                            <MultiBinding.Converter><c:DeviceTitleConverter/></MultiBinding.Converter>
+                                            <Binding Path="Kind"/>
+                                            <Binding Path="Device"/>
+                                            <Binding Path="Lang" Source="{x:Static s:Loc.Instance}"/>
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
                                 <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>

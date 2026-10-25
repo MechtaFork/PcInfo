@@ -138,4 +138,34 @@ public class OverheatLaws
         Assert.Equal(new[] { "g", "b" }, a.Select(x => x.Sensor.Id).ToArray());
         Assert.Equal(80, a[0].Limit);
     }
+
+    // Алексей 25.10: NVMe показывал «Warning Temperature 99 °C» и «Critical Temperature 109 °C» красным - это пороги
+    // из паспорта диска, а не температура. Закон: пороги не считаются перегревом, настоящая температура - считается.
+    [Fact]
+    public void Пороги_из_паспорта_диска_не_перегрев()
+    {
+        foreach (var n in new[] { "Warning Temperature", "Critical Temperature", "CPU Temperature Limit", "TjMax", "Core Tj Max" })
+            Assert.True(SensorRules.IsThreshold(n), n);
+        foreach (var n in new[] { "Composite Temperature", "Temperature 1", "Core (Tctl/Tdie)", "GPU Hot Spot", "", null })
+            Assert.False(SensorRules.IsThreshold(n), n ?? "null");
+        var m = new OverheatMonitor(new Thresholds(90, 80, 60, 70));
+        var a = m.Check(new[]
+        {
+            new SensorReading("w", "AGI1T0G43AI818", DeviceKind.Storage, "Warning Temperature", SensorKind.Temperature, 99),
+            new SensorReading("c", "AGI1T0G43AI818", DeviceKind.Storage, "Critical Temperature", SensorKind.Temperature, 109),
+            new SensorReading("t", "AGI1T0G43AI818", DeviceKind.Storage, "Composite Temperature", SensorKind.Temperature, 61),
+        });
+        Assert.Equal(new[] { "t" }, a.Select(x => x.Sensor.Id).ToArray());
+    }
+
+    [Fact]
+    public void У_каждого_типа_устройства_есть_подпись_на_двух_языках()
+    {
+        foreach (var k in Enum.GetValues<DeviceKind>())
+        {
+            var (ru, en) = PcInfo.Core.Strings.Pair(SensorRules.DeviceKey(k));
+            Assert.False(string.IsNullOrWhiteSpace(ru), k.ToString());
+            Assert.False(string.IsNullOrWhiteSpace(en), k.ToString());
+        }
+    }
 }

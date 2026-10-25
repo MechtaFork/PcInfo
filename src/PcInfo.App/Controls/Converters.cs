@@ -35,6 +35,23 @@ public sealed class ToGridLengthConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
+/// <summary>
+/// Заголовок группы датчиков: тип устройства и модель («Накопитель · AGI1T0G43AI818»). Привязки: DeviceKind, Device,
+/// Loc.Lang - при смене языка заголовок перестраивается сам (Алексей 25.10: «подписывать, что за комплектующие»).
+/// </summary>
+public sealed class DeviceTitleConverter : IMultiValueConverter
+{
+    public object Convert(object?[] values, Type targetType, object? parameter, CultureInfo culture)
+    {
+        var device = values.Length > 1 ? values[1] as string ?? "" : "";
+        if (values.Length < 3 || values[0] is not PcInfo.Core.Sensors.DeviceKind kind || values[2] is not PcInfo.Core.Lang lang) return device;
+        var label = PcInfo.Core.Strings.T(PcInfo.Core.Sensors.SensorRules.DeviceKey(kind), lang);
+        return device.Length == 0 ? label : $"{label} · {device}";
+    }
+
+    public object[] ConvertBack(object? value, Type[] targetTypes, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
 /// <summary>Логическое «не» (кнопка недоступна, пока идёт тест).</summary>
 public sealed class NotConverter : IValueConverter
 {

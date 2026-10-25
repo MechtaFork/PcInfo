@@ -84,7 +84,7 @@ public sealed class LhmSensorSource : ISensorSource
         foreach (var s in hw.Sensors)
         {
             var sk = Kind(s.SensorType);
-            if (sk is null) continue;
+            if (sk is null || SensorRules.IsThreshold(s.Name)) continue;   // пороги из паспорта диска - не показания
             double? v = s.Value is { } f && float.IsFinite(f) ? f : null;
             // Без прав библиотека отдаёт температуру 0 - это «нет данных», а не 0 °C.
             if (sk == SensorKind.Temperature && v <= 0) v = null;
