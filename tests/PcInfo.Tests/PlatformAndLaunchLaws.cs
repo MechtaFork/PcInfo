@@ -165,4 +165,16 @@ public class ProjectFilesLaws
         if (File.Exists(iss)) Assert.Contains($"#define MyAppVersion \"{version}\"", File.ReadAllText(iss));
         Assert.Contains("## " + version, File.ReadAllText(Path.Combine(root, "CHANGELOG.md")));
     }
+
+    [Fact]
+    public void Число_законов_в_README_совпадает_с_кодом()
+    {
+        var cases = typeof(ProjectFilesLaws).Assembly.GetTypes().SelectMany(t => t.GetMethods())
+            .Sum(m => m.GetCustomAttributes(typeof(TheoryAttribute), false).Length > 0
+                ? m.GetCustomAttributes(typeof(InlineDataAttribute), false).Length
+                : m.GetCustomAttributes(typeof(FactAttribute), false).Length);
+        var root = Fixtures.RepoRoot;
+        Assert.Contains($"{cases} законов xUnit", File.ReadAllText(Path.Combine(root, "README.ru.md")));
+        Assert.Contains($"{cases} xUnit laws", File.ReadAllText(Path.Combine(root, "README.md")));
+    }
 }
