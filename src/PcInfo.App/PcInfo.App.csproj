@@ -10,6 +10,7 @@
     <RootNamespace>PcInfo.App</RootNamespace>
     <AssemblyName>PcInfo</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <PublishSingleFile Condition="'$(PublishSingleFile)' == ''">false</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <SelfContained Condition="'$(SelfContained)' == ''">false</SelfContained>
@@ -20,8 +21,12 @@
     <Company>PC Info</Company>
     <Copyright>MIT</Copyright>
     <!-- Версия в двух местах: здесь и в installer/PcInfo.iss (закон VersionLaws). -->
-    <Version>0.9.0</Version>
+    <Version>1.0.0</Version>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\AppIcon.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />

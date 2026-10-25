@@ -192,6 +192,22 @@ public class ReportPrivacyLaws
     }
 
     [Fact]
+    public void Имя_пользователя_из_обычного_слова_не_портит_подписи()
+    {
+        // На ПК Алексея пользователь - «User»: без защиты слово «user» вырезалось из подписи отчёта.
+        var s = HardwareCollector.Collect(Synthetic.Sources());
+        foreach (var lang in new[] { Lang.Ru, Lang.En })
+        {
+            var md = ReportBuilder.Markdown(s, lang, "1.0.0", DateTime.Today, new[] { "User", "Windows", "Intel" });
+            Assert.Contains(Strings.T("Report.Intro", lang), md);
+            Assert.Contains("Windows 10 Pro", md);
+        }
+        Assert.False(Privacy.IsSecret("user"));
+        Assert.False(Privacy.IsSecret("abc"));
+        Assert.True(Privacy.IsSecret("ALEXEY-SECRET-PC"));
+    }
+
+    [Fact]
     public void Разметка_в_значениях_экранируется()
     {
         Assert.Equal(@"a\*b\_c\#d\|e", ReportBuilder.Escape("a*b_c#d|e"));

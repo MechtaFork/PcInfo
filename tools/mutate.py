@@ -1,0 +1,132 @@
+"""Мутационная проверка: каждый закон ловит свой мутант.
+
+    py -3.13 tools/mutate.py             # все мутанты
+    py -3.13 tools/mutate.py 3 7         # только мутанты с этими номерами
+
+Как устроено (грабли tst-mutate-in-place, tst-mutate-no-baseline, tst-mutant-string-count):
+- исходники НЕ трогаются: весь проект копируется во временную папку, мутанты правят копию;
+- сначала прогон без мутантов по тем же законам: красный - СТОП, код 2;
+- строка мутанта должна встречаться в файле ровно один раз, иначе мутант «не применился» и
+  считается ошибкой таблицы, а не пойманным;
+- тяжёлое - с пониженным приоритетом и двумя потоками сборки.
+Итог пишется в coverage/mutants.md.
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CORE = "src/PcInfo.Core/"
+BELOW_NORMAL = 0x00004000
+
+# (файл, было, стало, фильтр законов, что ломаем)
+MUTANTS = [
+    (CORE + "Sources/Raw.cs", "mo < 1 || mo > 12", "mo < 1 || mo > 13", "RawAndUnitsLaws", "дата: месяц 13"),
+    (CORE + "Sources/Raw.cs", 'while (s.Contains("  ", StringComparison.Ordinal))', 'while (false && s.Contains("  ", StringComparison.Ordinal))', "RawAndUnitsLaws", "двойные пробелы остаются"),
+    (CORE + "Units.cs", "if (Math.Round(v, v < 10 ? 1 : 0) >= 1024", "if (Math.Round(v, v < 10 ? 1 : 0) > 1024", "RawAndUnitsLaws", "«1024 ГБ» без переноса"),
+    (CORE + "Units.cs", "s.Replace((char)0x00A0, ' ').Replace((char)0x202F, ' ')", "s", "RawAndUnitsLaws", "неразрывные пробелы в числах"),
+    (CORE + "Hardware/HardwareCollector.cs", "if (cores is { } c && threads is { } t && t < c) threads = null;", "", "HardwareLaws", "потоков меньше ядер"),
+    (CORE + "Hardware/HardwareCollector.cs", "if (build >= 22000 &&", "if (build >= 23000 &&", "HardwareLaws", "Windows 11 по сборке"),
+    (CORE + "Hardware/HardwareCollector.cs", ".Where(g => g.Count() > 1)", ".Where(g => g.Count() > 2)", "HardwareLaws", "одинаковые слоты"),
+    (CORE + "Hardware/HardwareCollector.cs", "long? vram = fromRegistry is > 0 ? fromRegistry", "long? vram = fromRegistry is > 0 && false ? fromRegistry", "HardwareLaws", "видеопамять не из реестра драйвера"),
+    (CORE + "Hardware/HardwareCollector.cs", '"80CE" or "CE00" or "80CE000080CE" or "SAMSUNG" => "Samsung",', "", "HardwareLaws", "код JEDEC Samsung"),
+    (CORE + "Hardware/HardwareCollector.cs", '"base board manufacturer", "type1productconfigid", "o.e.m.", "oem", "undefined", "unknown", "0", "123456789",', '"base board manufacturer", "type1productconfigid", "o.e.m.", "oem", "undefined", "0", "123456789",', "HardwareLaws", "«Unknown» как производитель"),
+    (CORE + "Hardware/HardwareCollector.cs", 'var inst = Regex.Replace(parts[1], @"_\\d+$", "");', "var inst = parts[1];", "HardwareLaws", "ключ монитора с хвостом _0"),
+    (CORE + "Hardware/Edid.cs", "var ha = data[o + 2] | ((data[o + 4] & 0xF0) << 4);", "var ha = data[o + 2] | ((data[o + 4] & 0xF0) << 3);", "EdidLaws", "ширина режима EDID"),
+    (CORE + "Hardware/Edid.cs", "var checksumOk = (sum & 0xFF) == 0;", "var checksumOk = true;", "EdidLaws", "контрольная сумма EDID"),
+    (CORE + "Sources/Fixture.cs", "if (e[o] == 0 && e[o + 1] == 0 && e[o + 3] == 0xFF)", "if (e[o] == 0 && e[o + 1] == 0 && e[o + 3] == 0xFE)", "ReportPrivacyLaws|EdidLaws", "серийник EDID в снимке"),
+    (CORE + "Sources/Fixture.cs", '@"serial|uuid|', '@"uuid|', "ReportPrivacyLaws", "серийники WMI в снимке"),
+    (CORE + "Sensors/Sensors.cs", "                Recount(s); // ушедшая точка могла быть минимумом или максимумом", "", "SensorHistoryLaws", "мин/макс после вытеснения"),
+    (CORE + "Sensors/Sensors.cs", "if (s.LastSeen < cutoff) (dead ??= new()).Add(id);", "", "SensorHistoryLaws", "пропавший датчик копится"),
+    (CORE + "Sensors/Sensors.cs", "if (v < limit - Hysteresis) _hot.Remove(r.Id);", "if (v < limit) _hot.Remove(r.Id);", "OverheatLaws", "без гистерезиса"),
+    (CORE + "Sensors/Sensors.cs", "else if (v >= limit)", "else if (v > limit)", "OverheatLaws", "порог не включительно"),
+    (CORE + "Ports/Ports.cs", "public static int Port(ReadOnlySpan<byte> dword) => (dword[0] << 8) | dword[1];", "public static int Port(ReadOnlySpan<byte> dword) => dword[0] | (dword[1] << 8);", "PortTableLaws", "порядок байт порта"),
+    (CORE + "Ports/Ports.cs", "return (int)Math.Min(declared, (uint)fits);", "return (int)declared;", "PortTableLaws", "доверие заявленному числу строк"),
+    (CORE + "Ports/Ports.cs", "entries = entries.Where(e => e.State is null or TcpState.Listen).ToList();", "", "PortTableLaws", "слушающие вперемешку с подключениями"),
+    (CORE + "Ports/Devices.cs", "if (level > MaxDepth || !seen.Add(n.InstanceId)) return;", "if (level > MaxDepth) return;", "DeviceTreeLaws", "узлы дерева по кругу"),
+    (CORE + "Ports/Devices.cs", 'n.InstanceId.StartsWith("HID\\\\", StringComparison.OrdinalIgnoreCase);', "false;", "DeviceTreeLaws", "HID-коллекции строками"),
+    (CORE + "Bench/Bench.cs", "            DeleteQuietly(fs, path);", "", "DiskBenchLaws", "временный файл не удаляется"),
+    (CORE + "Bench/Bench.cs", "var seqRead = Rate(blocks * o.SeqBlock, clock.Seconds - t0);", "var seqRead = Rate(blocks * o.RndBlock, clock.Seconds - t0);", "DiskBenchLaws", "скорость чтения"),
+    (CORE + "Bench/Bench.cs", "if (a[i] != Pattern(seed, i, invert)) errors++;", "if (a[i] == Pattern(seed, i, invert)) errors++;", "MemoryBenchLaws", "проверка буфера"),
+    (CORE + "Report/Report.cs", '("MAC", new Regex(@"\\b([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\\b"', '("MAC", new Regex(@"\\b([0-9A-Fa-f]{2}[:]){7}[0-9A-Fa-f]{2}\\b"', "ReportPrivacyLaws", "MAC не ищется"),
+    (CORE + "Report/Report.cs", "s is not null && s.Trim().Length >= 4 && !OwnWords.Value.Contains(s.Trim().ToLowerInvariant());", "s is not null && s.Trim().Length >= 4;", "ReportPrivacyLaws", "имя «User» режет подписи"),
+    (CORE + "Report/Report.cs", "return Privacy.Redact(sb.ToString(), secrets);", "return sb.ToString();", "ReportPrivacyLaws", "отчёт без вычистки"),
+    (CORE + "Settings/AppSettings.cs", "double.IsFinite(v) ? Math.Clamp(Math.Round(v), Min, Max) : fallback;", "double.IsFinite(v) ? Math.Round(v) : fallback;", "SettingsLaws", "порог без пределов"),
+    (CORE + "Hardware/InfoSections.cs", "if (g.Count == 0 && notes.Count == 0) notes.Add(Strings.T(\"Note.Nothing\", lang));", "", "HardwareLaws", "пустой раздел без пометки"),
+    ("src/PcInfo.App/MainWindow.xaml.cs", "AdminText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;\n        ThemeName.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;", "", "ViewLaws", "кнопки заголовка на названии в узком окне"),
+    ("src/PcInfo.App/Resources/Styles.xaml", '<Setter Property="Background" Value="{DynamicResource CardBg}"/>', '<Setter Property="Background" Value="{DynamicResource GlassBg}"/>', "ViewLaws", "серая карточка светлой темы"),
+]
+
+
+def sh(args, cwd, quiet=True):
+    return subprocess.run(args, cwd=cwd, creationflags=BELOW_NORMAL if os.name == "nt" else 0,
+                          stdout=subprocess.PIPE if quiet else None, stderr=subprocess.STDOUT if quiet else None, text=True,
+                          encoding="utf-8", errors="replace")
+
+
+def test(work, flt):
+    expr = "|".join(f"FullyQualifiedName~PcInfo.Tests.{f}" for f in flt.split("|"))
+    return sh(["dotnet", "test", "tests/PcInfo.Tests", "--nologo", "-m:2", "--filter", f"({expr})&Kind!=Launch"], work)
+
+
+def main():
+    only = {int(a) for a in sys.argv[1:] if a.isdigit()}
+    work = tempfile.mkdtemp(prefix="pcinfo-mutate-")
+    shutil.copytree(ROOT, work, dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("bin", "obj", ".git", "coverage", "dist", "TestResults"))
+    print("копия:", work)
+    try:
+        # Таблица: строка каждого мутанта ровно один раз в своём файле.
+        bad = []
+        for i, (f, old, new, flt, what) in enumerate(MUTANTS, 1):
+            text = open(os.path.join(work, f), encoding="utf-8", newline="").read()
+            n = text.count(old)
+            if n != 1:
+                bad.append(f"{i}: «{what}» - строка найдена {n} раз в {f}")
+        if bad:
+            print("ТАБЛИЦА МУТАНТОВ НЕ СХОДИТСЯ С КОДОМ:\n" + "\n".join(bad))
+            sys.exit(3)
+        filters = "|".join(sorted({p for m in MUTANTS for p in m[3].split("|")}))
+        r = sh(["dotnet", "build", "tests/PcInfo.Tests", "--nologo", "-m:2", "-v", "q"], work)
+        if r.returncode != 0:
+            print(r.stdout[-3000:])
+            sys.exit(2)
+        base = test(work, filters)
+        if base.returncode != 0:
+            print("БЕЗ МУТАНТОВ КРАСНО - СТОП\n" + base.stdout[-3000:])
+            sys.exit(2)
+        results = []
+        for i, (f, old, new, flt, what) in enumerate(MUTANTS, 1):
+            if only and i not in only:
+                continue
+            path = os.path.join(work, f)
+            orig = open(path, encoding="utf-8", newline="").read()
+            open(path, "w", encoding="utf-8", newline="").write(orig.replace(old, new))
+            t0 = time.time()
+            r = test(work, flt)
+            open(path, "w", encoding="utf-8", newline="").write(orig)
+            build_failed = "error CS" in r.stdout or "error MC" in r.stdout
+            caught = r.returncode != 0 and not build_failed
+            status = "пойман" if caught else ("не собрался" if build_failed else "ВЫЖИЛ")
+            results.append((i, what, flt, status))
+            print(f"{i:2}. {what}: {status} ({time.time() - t0:.0f} с)", flush=True)
+        survivors = [r for r in results if r[3] != "пойман"]
+        lines = ["# Мутанты", "", "Считает `tools/mutate.py` на копии проекта; без мутантов законы зелёные.", "",
+                 "| № | Что сломано | Законы | Итог |", "|---|---|---|---|"]
+        lines += [f"| {i} | {w} | {f} | {s} |" for i, w, f, s in results]
+        lines += ["", f"Поймано {len(results) - len(survivors)} из {len(results)}."]
+        if not only:
+            os.makedirs(os.path.join(ROOT, "coverage"), exist_ok=True)
+            with open(os.path.join(ROOT, "coverage", "mutants.md"), "w", encoding="utf-8", newline="\n") as fh:
+                fh.write("\n".join(lines) + "\n")
+        print(lines[-1])
+        sys.exit(1 if survivors else 0)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

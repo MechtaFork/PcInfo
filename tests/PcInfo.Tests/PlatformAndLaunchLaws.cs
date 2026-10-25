@@ -73,7 +73,8 @@ public class PlatformLaws
     public void Дерево_USB_этого_ПК_строится()
     {
         var nodes = new UsbSource().Devices();
-        Assert.NotEmpty(nodes);
+        Assert.NotEmpty(nodes); // устройства есть всегда (хотя бы корневые); USB у виртуальной машины CI может не быть
+        Assert.All(nodes, n => Assert.False(string.IsNullOrEmpty(n.InstanceId)));
         var tree = DeviceTree.Usb(nodes);
         Assert.Equal(tree.Count, tree.Select(t => t.Node.InstanceId).Distinct().Count());
     }

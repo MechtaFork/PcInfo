@@ -5,7 +5,7 @@
         xmlns:s="clr-namespace:PcInfo.App.Services"
         Title="{Binding [App.Title], Source={x:Static s:Loc.Instance}}"
         Width="1200" Height="800" MinWidth="640" MinHeight="520"
-        WindowStartupLocation="CenterScreen"
+        WindowStartupLocation="CenterScreen" Icon="Assets/AppIcon.ico"
         Background="{DynamicResource AppBase}" Foreground="{DynamicResource TextPrimary}"
         FontFamily="{StaticResource UiFont}" FontSize="14"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">

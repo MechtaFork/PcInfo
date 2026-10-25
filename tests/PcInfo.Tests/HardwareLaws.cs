@@ -77,6 +77,7 @@ public class HardwareLaws
             {
                 var sections = InfoSections.Build(s, lang);
                 Assert.Equal(7, sections.Count);
+                Assert.All(sections, sec => Assert.True(sec.Groups.Count > 0 || sec.Notes.Count > 0, sec.Id + ": пустой раздел без пометки"));
                 Assert.All(sections, sec => Assert.All(sec.Groups, g => Assert.All(g.Rows, row => Assert.False(string.IsNullOrWhiteSpace(row.Value)))));
                 _ = InfoSections.ToText(sections);
             }
@@ -100,6 +101,7 @@ public class HardwareLaws
         Assert.Equal(2, s.Memory.TotalSlots);
         Assert.All(s.Memory.Modules, m => Assert.Equal("DDR4", m.Type));
         Assert.All(s.Memory.Modules, m => Assert.Null(m.Manufacturer)); // «Unknown» - не производитель
+        Assert.Equal(new[] { "DIMM 0, P0 CHANNEL A", "DIMM 0, P0 CHANNEL B" }, s.Memory.Modules.Select(m => m.Slot).ToArray());
         var disk = Assert.Single(s.Disks);
         Assert.Equal(DiskMedia.Ssd, disk.Media);
         Assert.Equal("NVMe", disk.Bus);
@@ -142,6 +144,16 @@ public class HardwareLaws
         Assert.Equal("19045.4291", s.Windows.Build);
         Assert.Equal("Dell Inc. 0X8DXD", InfoSections.Build(s, Lang.Ru).Single(x => x.Id == "board").Groups[0].Rows[0].Value);
         Assert.Empty(s.Notes);
+    }
+
+    [Fact]
+    public void Потоков_меньше_ядер_не_бывает_такое_число_не_показывается()
+    {
+        var f = Synthetic.Laptop();
+        f.Wmi[Fixture.Key(@"root\cimv2", "Win32_Processor")] = WmiResult.Ok(new[] { new WmiRow(("Name", "X"), ("NumberOfCores", 8u), ("NumberOfLogicalProcessors", 4u)) });
+        var cpu = HardwareCollector.Collect(new FixtureSources(f).All()).Cpus.Single();
+        Assert.Equal(8, cpu.Cores);
+        Assert.Null(cpu.Threads);
     }
 
     [Fact]

@@ -5,3 +5,4 @@ dist/
 .vs/
 TestResults/
 coverage/raw/
+coverage/*.xml

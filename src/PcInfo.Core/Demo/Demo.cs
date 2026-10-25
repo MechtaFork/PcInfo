@@ -178,11 +178,11 @@ public sealed class DemoPortSource : IPortSource, IProcessInfoSource
         [6644] = new("chrome", @"C:\Program Files\Google\Chrome\Application\chrome.exe"),
     };
 
-    public byte[]? TcpTable(bool ipv6, bool listenersOnly)
-    {
-        if (ipv6) return IpTableWriter.Tcp6(Tcp6Rows);
-        return IpTableWriter.Tcp4(listenersOnly ? Tcp.Where(t => t.State == TcpState.Listen).ToList() : Tcp);
-    }
+    /// <summary>
+    /// Отдаёт все строки, даже если просили только слушающие: так ведут себя старые системы
+    /// и обрезанные ответы, а отбор - забота PortList (одна защита, а не две).
+    /// </summary>
+    public byte[]? TcpTable(bool ipv6, bool listenersOnly) => ipv6 ? IpTableWriter.Tcp6(Tcp6Rows) : IpTableWriter.Tcp4(Tcp);
 
     public byte[]? UdpTable(bool ipv6) => ipv6 ? IpTableWriter.Udp6(Udp6Rows) : IpTableWriter.Udp4(Udp);
 
