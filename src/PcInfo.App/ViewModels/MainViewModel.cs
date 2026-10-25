@@ -8,7 +8,7 @@ using PcInfo.Core.Settings;
 
 namespace PcInfo.App.ViewModels;
 
-public enum Page { Hardware, Sensors, Ports, Tests, Report }
+public enum AppPage { Hardware, Sensors, Ports, Tests, Report }
 
 /// <summary>Главное окно: страницы, тема, язык, права, отчёт.</summary>
 public sealed partial class MainViewModel : ObservableObject, IDisposable
@@ -38,11 +38,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public TestsViewModel Tests { get; }
     public AppSettings Settings => _settings;
 
-    [ObservableProperty] private Page _page = Page.Hardware;
+    [ObservableProperty] private AppPage _page = AppPage.Hardware;
     [ObservableProperty] private string _theme;
     [ObservableProperty] private bool _isAdmin;
     [ObservableProperty] private string _reportText = "";
+    [ObservableProperty] private IReadOnlyList<PcInfo.Core.Hardware.InfoSection> _reportSections = Array.Empty<PcInfo.Core.Hardware.InfoSection>();
+    [ObservableProperty] private string _reportFooter = "";
     [ObservableProperty] private string _toast = "";
+
+    /// <summary>Дата в отчёте (кадры README задают постоянную).</summary>
+    public DateTime ReportDate { get; set; } = DateTime.Now;
 
     public string LangCode => Loc.Instance.Lang == Lang.Ru ? "RU" : "EN";
 
@@ -58,10 +63,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SettingsChanged?.Invoke(s);
     }
 
-    partial void OnPageChanged(Page value)
+    partial void OnPageChanged(AppPage value)
     {
-        if (value == Page.Ports && !Ports.Loaded) _ = Ports.RefreshAsync();
-        if (value == Page.Report) RebuildReport();
+        if (value == AppPage.Ports && !Ports.Loaded) _ = Ports.RefreshAsync();
+        if (value == AppPage.Report) RebuildReport();
     }
 
     [RelayCommand]
@@ -88,7 +93,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void RebuildReport()
     {
         if (Hardware.Snapshot is null) return;
-        ReportText = ReportBuilder.Markdown(Hardware.Snapshot, Loc.Instance.Lang, Version, DateTime.Now, Privacy.LocalSecrets());
+        var lang = Loc.Instance.Lang;
+        ReportText = ReportBuilder.Markdown(Hardware.Snapshot, lang, Version, ReportDate, Privacy.LocalSecrets());
+        ReportSections = PcInfo.Core.Hardware.InfoSections.Build(Hardware.Snapshot, lang);
+        ReportFooter = Strings.F("Report.Generated", lang, Version) + ", " + Units.Date(ReportDate, lang);
     }
 
     [RelayCommand]
@@ -96,7 +104,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         switch (Page)
         {
-            case Page.Ports: await Ports.RefreshAsync(); break;
+            case AppPage.Ports: await Ports.RefreshAsync(); break;
             default: await Hardware.LoadAsync(); break;
         }
     }
@@ -104,8 +112,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Текст текущей страницы для буфера обмена.</summary>
     public string CurrentText() => Page switch
     {
-        Page.Ports => Ports.ToText(),
-        Page.Report => ReportText,
+        AppPage.Ports => Ports.ToText(),
+        AppPage.Report => ReportText,
         _ => Privacy.Redact(Hardware.ToText(), Privacy.LocalSecrets()),
     };
 

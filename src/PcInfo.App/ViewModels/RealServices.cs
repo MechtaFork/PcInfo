@@ -1,0 +1,27 @@
+using PcInfo.Platform;
+
+namespace PcInfo.App.ViewModels;
+
+/// <summary>Настоящие источники Windows.</summary>
+public static class RealServices
+{
+    public static AppServices Create(string exePath)
+    {
+        var privilege = new PrivilegeSource();
+        bool Admin()
+        {
+            try { return privilege.IsAdministrator; }
+            catch { return false; }
+        }
+        var ports = new IpHelperPortSource();
+        return new AppServices(
+            RealSources.Hardware,
+            () => new LhmSensorSource(Admin()),
+            ports,
+            new ProcessInfoSource(),
+            new UsbSource(),
+            new BenchFileSystem(),
+            Admin,
+            exePath);
+    }
+}

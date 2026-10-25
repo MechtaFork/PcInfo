@@ -58,6 +58,8 @@ public static class Raw
             string str => str,
             ushort[] chars => FromUShorts(chars),
             byte[] bytes => FromUShorts(bytes.Select(b => (ushort)b).ToArray()),
+            string[] strings => string.Join(", ", strings.Select(Text).Where(t => t is not null)),
+            Array { Length: 0 } => null,
             IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
             _ => value.ToString(),
         };

@@ -1,0 +1,252 @@
+using System.Buffers.Binary;
+using System.Net;
+using PcInfo.Core.Bench;
+using PcInfo.Core.Ports;
+using PcInfo.Core.Sensors;
+
+namespace PcInfo.Core.Demo;
+
+/// <summary>
+/// Поддельные источники для законов и кадров README: детерминированные (зерно), с шумом,
+/// пропусками и, по желанию, перегревом. Ничего личного: имена устройств и программ - общие.
+/// </summary>
+public sealed class DemoSensorSource : ISensorSource
+{
+    private readonly Random _rnd;
+    private int _tick;
+
+    public DemoSensorSource(int seed = 1, double gapChance = 0, double heat = 0, bool admin = true, bool driver = true)
+    {
+        _rnd = new Random(seed);
+        GapChance = gapChance;
+        Heat = heat;
+        Status = new SensorStatus(true, null, driver, admin);
+    }
+
+    public double GapChance { get; set; }
+    /// <summary>Сколько градусов добавить к температурам (перегрев по желанию закона).</summary>
+    public double Heat { get; set; }
+    public SensorStatus Status { get; }
+    public bool Disposed { get; private set; }
+
+    public static readonly (string Id, string Device, DeviceKind DK, string Name, SensorKind K, double Base, double Amp)[] Catalog =
+    {
+        ("/cpu/0/temperature/0", "AMD Ryzen 7 5700X", DeviceKind.Cpu, "Core (Tctl/Tdie)", SensorKind.Temperature, 52, 14),
+        ("/cpu/0/load/0", "AMD Ryzen 7 5700X", DeviceKind.Cpu, "CPU Total", SensorKind.Load, 22, 18),
+        ("/cpu/0/clock/1", "AMD Ryzen 7 5700X", DeviceKind.Cpu, "Core #1", SensorKind.Clock, 4100, 450),
+        ("/cpu/0/power/0", "AMD Ryzen 7 5700X", DeviceKind.Cpu, "Package", SensorKind.Power, 38, 20),
+        ("/gpu-nvidia/0/temperature/0", "NVIDIA GeForce RTX 5060 Ti", DeviceKind.Gpu, "GPU Core", SensorKind.Temperature, 46, 10),
+        ("/gpu-nvidia/0/load/0", "NVIDIA GeForce RTX 5060 Ti", DeviceKind.Gpu, "GPU Core", SensorKind.Load, 12, 10),
+        ("/gpu-nvidia/0/fan/1", "NVIDIA GeForce RTX 5060 Ti", DeviceKind.Gpu, "GPU Fan 1", SensorKind.Fan, 1100, 300),
+        ("/nvme/0/temperature/0", "NVMe SSD 1 TB", DeviceKind.Storage, "Temperature", SensorKind.Temperature, 41, 4),
+        ("/lpc/nct6687d/temperature/0", "MSI A520M-A PRO", DeviceKind.Board, "System", SensorKind.Temperature, 34, 2),
+        ("/lpc/nct6687d/fan/0", "MSI A520M-A PRO", DeviceKind.Board, "CPU Fan", SensorKind.Fan, 980, 120),
+        ("/ram/load/0", "Generic Memory", DeviceKind.Memory, "Memory", SensorKind.Load, 44, 6),
+    };
+
+    public IReadOnlyList<SensorReading> Read()
+    {
+        _tick++;
+        var list = new List<SensorReading>(Catalog.Length);
+        foreach (var c in Catalog)
+        {
+            double? v = c.Base + c.Amp * Math.Sin(_tick / 23.0 + c.Base) * 0.7 + (_rnd.NextDouble() - 0.5) * c.Amp * 0.3;
+            if (c.K == SensorKind.Temperature) v += Heat;
+            if (c.K == SensorKind.Load) v = Math.Clamp(v.Value, 0, 100);
+            if (_rnd.NextDouble() < GapChance) v = _rnd.Next(3) switch { 0 => null, 1 => double.NaN, _ => v };
+            list.Add(new SensorReading(c.Id, c.Device, c.DK, c.Name, c.K, v));
+        }
+        return list;
+    }
+
+    public void Dispose() => Disposed = true;
+}
+
+/// <summary>Сборка двоичных таблиц IP Helper (для поддельного источника и законов разбора).</summary>
+public static class IpTableWriter
+{
+    private static void PutPort(Span<byte> d, int port)
+    {
+        d[0] = (byte)(port >> 8);
+        d[1] = (byte)port;
+    }
+
+    public static byte[] Tcp4(IReadOnlyList<PortEntry> rows)
+    {
+        var b = new byte[4 + rows.Count * IpTables.Tcp4Row];
+        BinaryPrimitives.WriteUInt32LittleEndian(b, (uint)rows.Count);
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var r = rows[i];
+            var s = b.AsSpan(4 + i * IpTables.Tcp4Row);
+            BinaryPrimitives.WriteUInt32LittleEndian(s, (uint)(r.State ?? TcpState.Listen));
+            IPAddress.Parse(r.LocalAddress).GetAddressBytes().CopyTo(s[4..]);
+            PutPort(s[8..], r.LocalPort);
+            IPAddress.Parse(r.RemoteAddress ?? "0.0.0.0").GetAddressBytes().CopyTo(s[12..]);
+            PutPort(s[16..], r.RemotePort ?? 0);
+            BinaryPrimitives.WriteUInt32LittleEndian(s[20..], (uint)r.Pid);
+        }
+        return b;
+    }
+
+    public static byte[] Tcp6(IReadOnlyList<PortEntry> rows)
+    {
+        var b = new byte[4 + rows.Count * IpTables.Tcp6Row];
+        BinaryPrimitives.WriteUInt32LittleEndian(b, (uint)rows.Count);
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var r = rows[i];
+            var s = b.AsSpan(4 + i * IpTables.Tcp6Row);
+            IPAddress.Parse(r.LocalAddress).GetAddressBytes().CopyTo(s);
+            PutPort(s[20..], r.LocalPort);
+            IPAddress.Parse(r.RemoteAddress ?? "::").GetAddressBytes().CopyTo(s[24..]);
+            PutPort(s[44..], r.RemotePort ?? 0);
+            BinaryPrimitives.WriteUInt32LittleEndian(s[48..], (uint)(r.State ?? TcpState.Listen));
+            BinaryPrimitives.WriteUInt32LittleEndian(s[52..], (uint)r.Pid);
+        }
+        return b;
+    }
+
+    public static byte[] Udp4(IReadOnlyList<PortEntry> rows)
+    {
+        var b = new byte[4 + rows.Count * IpTables.Udp4Row];
+        BinaryPrimitives.WriteUInt32LittleEndian(b, (uint)rows.Count);
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var s = b.AsSpan(4 + i * IpTables.Udp4Row);
+            IPAddress.Parse(rows[i].LocalAddress).GetAddressBytes().CopyTo(s);
+            PutPort(s[4..], rows[i].LocalPort);
+            BinaryPrimitives.WriteUInt32LittleEndian(s[8..], (uint)rows[i].Pid);
+        }
+        return b;
+    }
+
+    public static byte[] Udp6(IReadOnlyList<PortEntry> rows)
+    {
+        var b = new byte[4 + rows.Count * IpTables.Udp6Row];
+        BinaryPrimitives.WriteUInt32LittleEndian(b, (uint)rows.Count);
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var s = b.AsSpan(4 + i * IpTables.Udp6Row);
+            IPAddress.Parse(rows[i].LocalAddress).GetAddressBytes().CopyTo(s);
+            PutPort(s[20..], rows[i].LocalPort);
+            BinaryPrimitives.WriteUInt32LittleEndian(s[24..], (uint)rows[i].Pid);
+        }
+        return b;
+    }
+}
+
+/// <summary>Порты и программы для кадров и законов. PID 9999 «уже завершился».</summary>
+public sealed class DemoPortSource : IPortSource, IProcessInfoSource
+{
+    public static readonly PortEntry[] Tcp =
+    {
+        new(PortProto.Tcp, "0.0.0.0", 135, null, null, TcpState.Listen, 1180),
+        new(PortProto.Tcp, "0.0.0.0", 445, null, null, TcpState.Listen, 4),
+        new(PortProto.Tcp, "0.0.0.0", 5040, null, null, TcpState.Listen, 7420),
+        new(PortProto.Tcp, "127.0.0.1", 3000, null, null, TcpState.Listen, 9999),
+        new(PortProto.Tcp, "0.0.0.0", 49664, null, null, TcpState.Listen, 1020),
+        new(PortProto.Tcp, "127.0.0.1", 52344, "127.0.0.1", 3000, TcpState.Established, 5512),
+        new(PortProto.Tcp, "127.0.0.1", 52345, "127.0.0.1", 49664, TcpState.TimeWait, 0),
+    };
+
+    public static readonly PortEntry[] Tcp6Rows =
+    {
+        new(PortProto.Tcp6, "::", 135, null, null, TcpState.Listen, 1180),
+        new(PortProto.Tcp6, "::", 445, null, null, TcpState.Listen, 4),
+    };
+
+    public static readonly PortEntry[] Udp =
+    {
+        new(PortProto.Udp, "0.0.0.0", 123, null, null, null, 2210),
+        new(PortProto.Udp, "0.0.0.0", 5353, null, null, null, 6644),
+        new(PortProto.Udp, "127.0.0.1", 1900, null, null, null, 2210),
+    };
+
+    public static readonly PortEntry[] Udp6Rows =
+    {
+        new(PortProto.Udp6, "::", 5353, null, null, null, 6644),
+    };
+
+    private static readonly Dictionary<int, ProcessInfo> Processes = new()
+    {
+        [1180] = new("svchost", @"C:\Windows\System32\svchost.exe"),
+        [7420] = new("svchost", @"C:\Windows\System32\svchost.exe"),
+        [1020] = new("lsass", null),
+        [5512] = new("node", @"C:\Program Files\nodejs\node.exe"),
+        [2210] = new("svchost", @"C:\Windows\System32\svchost.exe"),
+        [6644] = new("chrome", @"C:\Program Files\Google\Chrome\Application\chrome.exe"),
+    };
+
+    public byte[]? TcpTable(bool ipv6, bool listenersOnly)
+    {
+        if (ipv6) return IpTableWriter.Tcp6(Tcp6Rows);
+        return IpTableWriter.Tcp4(listenersOnly ? Tcp.Where(t => t.State == TcpState.Listen).ToList() : Tcp);
+    }
+
+    public byte[]? UdpTable(bool ipv6) => ipv6 ? IpTableWriter.Udp6(Udp6Rows) : IpTableWriter.Udp4(Udp);
+
+    public ProcessInfo? Get(int pid) => Processes.TryGetValue(pid, out var p) ? p : null;
+}
+
+/// <summary>Небольшое дерево USB: контроллер, корневой хаб, клавиатура, мышь, внешний хаб с флешкой.</summary>
+public sealed class DemoUsbSource : IUsbSource
+{
+    public IReadOnlyList<DeviceNode> Devices() => new[]
+    {
+        new DeviceNode(@"ACPI\PNP0A08\0", null, "PCI Express Root Complex", "System", null, true),
+        new DeviceNode(@"PCI\VEN_1022&DEV_149C\1", @"ACPI\PNP0A08\0", "AMD USB 3.10 eXtensible Host Controller", "USB", null, true, Manufacturer: "AMD"),
+        new DeviceNode(@"USB\ROOT_HUB30\1", @"PCI\VEN_1022&DEV_149C\1", "USB Root Hub (USB 3.0)", "USB", null, true),
+        new DeviceNode(@"USB\VID_046D&PID_C52B\1", @"USB\ROOT_HUB30\1", "Logitech Unifying Receiver", "USB", null, true, UsbSpeed.Full, 98, "Logitech"),
+        new DeviceNode(@"HID\VID_046D&PID_C52B&MI_00\1", @"USB\VID_046D&PID_C52B\1", "HID Keyboard Device", "Keyboard", null, true),
+        new DeviceNode(@"USB\VID_05E3&PID_0610\1", @"USB\ROOT_HUB30\1", "Generic USB Hub", "USB", null, true, UsbSpeed.High, 100, "Genesys Logic"),
+        new DeviceNode(@"USB\VID_0781&PID_5581\1", @"USB\VID_05E3&PID_0610\1", "SanDisk Ultra USB Device", "DiskDrive", null, true, UsbSpeed.Super, 224, "SanDisk"),
+        new DeviceNode(@"USB\VID_1532&PID_0084\1", @"USB\ROOT_HUB30\1", "Razer DeathAdder", "HIDClass", 28, true, UsbSpeed.Full, 100, "Razer"),
+    };
+}
+
+/// <summary>
+/// Диск в памяти для законов теста диска: ничего не пишет на настоящий диск, время
+/// «тратит» по заданной скорости через свои часы, умеет бросить исключение посреди теста.
+/// </summary>
+public sealed class FakeBenchFileSystem : IBenchFileSystem, IClock
+{
+    private readonly HashSet<string> _files = new(StringComparer.OrdinalIgnoreCase);
+
+    public double BytesPerSecond { get; set; } = 500e6;
+    public double OpLatency { get; set; } = 50e-6;
+    public long Free { get; set; } = 100L << 30;
+    /// <summary>Бросить IOException на этой операции (0 - не бросать).</summary>
+    public long FailAtOp { get; set; }
+    public long Ops { get; private set; }
+    public double Seconds { get; private set; }
+    public List<string> Created { get; } = new();
+    public IReadOnlyCollection<string> Existing => _files;
+
+    public IBenchFile Create(string path, long length)
+    {
+        if (!_files.Add(path)) throw new IOException("exists");
+        Created.Add(path);
+        return new File(this);
+    }
+
+    public void Delete(string path) => _files.Remove(path);
+    public bool Exists(string path) => _files.Contains(path);
+    public long? FreeSpace(string folder) => Free;
+
+    private void Op(int bytes)
+    {
+        Ops++;
+        if (FailAtOp > 0 && Ops == FailAtOp) throw new IOException("сбой устройства (поддельный)");
+        Seconds += OpLatency + bytes / BytesPerSecond;
+    }
+
+    private sealed class File(FakeBenchFileSystem fs) : IBenchFile
+    {
+        public void PrepareBuffer(int size, int seed) { }
+        public void Write(long offset, int count) => fs.Op(count);
+        public void Read(long offset, int count) => fs.Op(count);
+        public void Flush() { }
+        public void Dispose() { }
+    }
+}

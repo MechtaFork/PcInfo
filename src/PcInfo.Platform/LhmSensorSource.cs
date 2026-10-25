@@ -86,6 +86,8 @@ public sealed class LhmSensorSource : ISensorSource
             var sk = Kind(s.SensorType);
             if (sk is null) continue;
             double? v = s.Value is { } f && float.IsFinite(f) ? f : null;
+            // Без прав библиотека отдаёт температуру 0 - это «нет данных», а не 0 °C.
+            if (sk == SensorKind.Temperature && v <= 0) v = null;
             list.Add(new SensorReading(s.Identifier.ToString(), device, kind, parent is null ? s.Name : $"{hw.Name}: {s.Name}", sk.Value, v));
         }
         foreach (var sub in hw.SubHardware) Collect(sub, top, list);

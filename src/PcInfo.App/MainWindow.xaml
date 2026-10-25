@@ -1,0 +1,147 @@
+<Window x:Class="PcInfo.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:PcInfo.App.Views"
+        xmlns:s="clr-namespace:PcInfo.App.Services"
+        Title="{Binding [App.Title], Source={x:Static s:Loc.Instance}}"
+        Width="1200" Height="800" MinWidth="640" MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AppBase}" Foreground="{DynamicResource TextPrimary}"
+        FontFamily="{StaticResource UiFont}" FontSize="14"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="46" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+
+    <!-- Корень окна: его же раскладывают законы вида без показа окна. -->
+    <Grid x:Name="Root" Background="{DynamicResource WindowBg}" ClipToBounds="True"
+          TextElement.Foreground="{DynamicResource TextPrimary}" TextElement.FontFamily="{StaticResource UiFont}"
+          TextElement.FontSize="14" TextOptions.TextFormattingMode="Display">
+        <!-- Цветные пятна «Стеклянной» темы (в других темах приглушены их же кистями). Без эффектов. -->
+        <Canvas IsHitTestVisible="False">
+            <Ellipse Width="620" Height="620" Canvas.Left="-160" Canvas.Top="-220" Fill="{DynamicResource Blob1}" Opacity="0.22"/>
+            <Ellipse Width="520" Height="520" Canvas.Left="760" Canvas.Top="-180" Fill="{DynamicResource Blob2}" Opacity="0.13"/>
+            <Ellipse Width="560" Height="560" Canvas.Left="420" Canvas.Top="420" Fill="{DynamicResource Blob3}" Opacity="0.08"/>
+            <Ellipse Width="460" Height="460" Canvas.Left="-120" Canvas.Top="520" Fill="{DynamicResource Blob4}" Opacity="0.07"/>
+        </Canvas>
+
+        <Grid x:Name="Frame">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="46"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Заголовок окна -->
+            <Grid x:Name="TitleBar">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+                    <Border Width="22" Height="22" CornerRadius="6" Background="{DynamicResource AccentGrad}">
+                        <TextBlock Text="&#xE950;" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="White"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock x:Name="TitleText" Text="{Binding [App.Title], Source={x:Static s:Loc.Instance}}" Margin="10,0,0,0"
+                               FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button x:Name="AdminButton" Style="{StaticResource PillButton}" Margin="0,6,8,0" Padding="10,4"
+                            WindowChrome.IsHitTestVisibleInChrome="True" Click="OnRestartAdmin"
+                            ToolTip="{Binding [Admin.Restart.Hint], Source={x:Static s:Loc.Instance}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE83D;" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="AdminText" FontSize="13" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="LangButton" Style="{StaticResource PillButton}" Margin="0,6,8,0" Padding="10,4" MinWidth="44"
+                            WindowChrome.IsHitTestVisibleInChrome="True" Command="{Binding ToggleLangCommand}"
+                            ToolTip="{Binding [Top.Language], Source={x:Static s:Loc.Instance}}">
+                        <TextBlock Text="{Binding LangCode}" FontSize="13"/>
+                    </Button>
+                    <Button x:Name="ThemeButton" Style="{StaticResource PillButton}" Margin="0,6,8,0" Padding="10,4"
+                            WindowChrome.IsHitTestVisibleInChrome="True" Click="OnThemeButton"
+                            ToolTip="{Binding [Top.Theme], Source={x:Static s:Loc.Instance}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE790;" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="ThemeName" FontSize="13" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Popup x:Name="ThemePopup" PlacementTarget="{Binding ElementName=ThemeButton}" Placement="Bottom" StaysOpen="False"
+                           AllowsTransparency="True" VerticalOffset="4">
+                        <Border Style="{StaticResource Flyout}" MinWidth="170">
+                            <ItemsControl x:Name="ThemeList" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource FlyoutItem}" Content="{Binding Name}" Tag="{Binding Id}" Click="OnThemePicked"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                    </Popup>
+                    <Button Style="{StaticResource ChromeButton}" Content="&#xE921;" Click="OnMinimize" WindowChrome.IsHitTestVisibleInChrome="True"
+                            ToolTip="{Binding [Window.Min], Source={x:Static s:Loc.Instance}}"/>
+                    <Button x:Name="MaxButton" Style="{StaticResource ChromeButton}" Content="&#xE922;" Click="OnMaximize" WindowChrome.IsHitTestVisibleInChrome="True"
+                            ToolTip="{Binding [Window.Max], Source={x:Static s:Loc.Instance}}"/>
+                    <Button Style="{StaticResource CloseButton}" Content="&#xE8BB;" Click="OnClose" WindowChrome.IsHitTestVisibleInChrome="True"
+                            ToolTip="{Binding [Window.Close], Source={x:Static s:Loc.Instance}}"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- Тело: навигация слева (в узком окне - сверху) и страница -->
+            <Grid x:Name="Body" Grid.Row="1" Margin="12,4,12,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="NavColumn" Width="208"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition x:Name="NavRow" Height="0"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <WrapPanel x:Name="Nav" Grid.Row="1" Orientation="Vertical" Margin="0,0,12,0">
+                    <RadioButton x:Name="NavHardware" Style="{StaticResource NavButton}" GroupName="nav" Tag="Hardware" Checked="OnNav"
+                                 Content="{Binding [Nav.Hardware], Source={x:Static s:Loc.Instance}}"/>
+                    <RadioButton x:Name="NavSensors" Style="{StaticResource NavButton}" GroupName="nav" Tag="Sensors" Checked="OnNav"
+                                 Content="{Binding [Nav.Sensors], Source={x:Static s:Loc.Instance}}"/>
+                    <RadioButton x:Name="NavPorts" Style="{StaticResource NavButton}" GroupName="nav" Tag="Ports" Checked="OnNav"
+                                 Content="{Binding [Nav.Ports], Source={x:Static s:Loc.Instance}}"/>
+                    <RadioButton x:Name="NavTests" Style="{StaticResource NavButton}" GroupName="nav" Tag="Tests" Checked="OnNav"
+                                 Content="{Binding [Nav.Tests], Source={x:Static s:Loc.Instance}}"/>
+                    <RadioButton x:Name="NavReport" Style="{StaticResource NavButton}" GroupName="nav" Tag="Report" Checked="OnNav"
+                                 Content="{Binding [Nav.Report], Source={x:Static s:Loc.Instance}}"/>
+                </WrapPanel>
+
+                <Grid x:Name="PageHost" Grid.Row="1" Grid.Column="1">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Grid Margin="0,0,8,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock x:Name="PageTitle" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="ToastText" Style="{StaticResource Label}" Text="{Binding Toast}" Margin="0,2,0,0"
+                                       Visibility="{Binding Toast, Converter={StaticResource NullToCollapsed}}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Button x:Name="RefreshButton" Style="{StaticResource PillButton}" Margin="8,0,0,0" Command="{Binding RefreshCommand}"
+                                    Content="{Binding [Top.Refresh], Source={x:Static s:Loc.Instance}}"/>
+                            <Button x:Name="CopyButton" Style="{StaticResource PillButton}" Margin="8,0,0,0" Click="OnCopy"
+                                    Content="{Binding [Top.Copy], Source={x:Static s:Loc.Instance}}"/>
+                        </StackPanel>
+                    </Grid>
+                    <v:HardwareView x:Name="HardwarePage" Grid.Row="1" DataContext="{Binding Hardware}"/>
+                    <v:SensorsView x:Name="SensorsPage" Grid.Row="1" DataContext="{Binding Sensors}" Visibility="Collapsed"/>
+                    <v:PortsView x:Name="PortsPage" Grid.Row="1" DataContext="{Binding Ports}" Visibility="Collapsed"/>
+                    <v:TestsView x:Name="TestsPage" Grid.Row="1" DataContext="{Binding Tests}" Visibility="Collapsed"/>
+                    <v:ReportView x:Name="ReportPage" Grid.Row="1" Visibility="Collapsed"/>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

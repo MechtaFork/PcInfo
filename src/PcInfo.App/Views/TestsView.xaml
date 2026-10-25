@@ -1,0 +1,98 @@
+<UserControl x:Class="PcInfo.App.Views.TestsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:PcInfo.App.Controls"
+             xmlns:s="clr-namespace:PcInfo.App.Services"
+             x:Name="Root">
+    <UserControl.Resources>
+        <DataTemplate x:Key="ResultRows">
+            <ItemsControl ItemsSource="{Binding}" ItemTemplate="{StaticResource InfoRowTemplate}" Focusable="False" Grid.IsSharedSizeScope="True"/>
+        </DataTemplate>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <StackPanel Margin="0,0,8,12">
+            <!-- Общая полоса хода теста -->
+            <Border Style="{StaticResource Card}" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Value}" Text="{Binding StageText}" VerticalAlignment="Center"/>
+                        <Button Grid.Column="1" Style="{StaticResource PillButton}" Command="{Binding CancelCommand}"
+                                Content="{Binding [Tests.Cancel], Source={x:Static s:Loc.Instance}}"/>
+                    </Grid>
+                    <ProgressBar Margin="0,10,0,0" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Тест диска -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Tests.Disk], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,10" Text="{Binding [Tests.Disk.Note], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource Label}" Text="{Binding [Tests.Folder], Source={x:Static s:Loc.Instance}}" Margin="0,0,0,4"/>
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox Text="{Binding Folder, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}"/>
+                        <Button Grid.Column="1" Style="{StaticResource PillButton}" Margin="8,0,0,0" Click="OnChooseFolder"
+                                IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}"
+                                Content="{Binding [Tests.Choose], Source={x:Static s:Loc.Instance}}"/>
+                    </Grid>
+                    <TextBlock Style="{StaticResource Label}" Text="{Binding [Tests.FileSize], Source={x:Static s:Loc.Instance}}" Margin="0,0,0,4"/>
+                    <ItemsControl ItemsSource="{Binding DiskSizes}" Focusable="False" IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton Style="{StaticResource Chip}" GroupName="disk" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=OneWay}"
+                                             Command="{Binding DataContext.SelectDiskCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding RunDiskCommand}"
+                            IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}"
+                            Content="{Binding [Tests.Start], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource Value}" Margin="0,10,0,0" Text="{Binding DiskStatus}"
+                               Visibility="{Binding DiskStatus, Converter={StaticResource NullToCollapsed}}"/>
+                    <ContentControl Margin="0,6,0,0" Content="{Binding DiskRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Тест памяти -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Tests.Memory], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,10" Text="{Binding [Tests.Mem.Note], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource Label}" Text="{Binding [Tests.Mem.Size], Source={x:Static s:Loc.Instance}}" Margin="0,0,0,4"/>
+                    <ItemsControl ItemsSource="{Binding MemOptions}" Focusable="False" IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton Style="{StaticResource Chip}" GroupName="mem" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=OneWay}"
+                                             Command="{Binding DataContext.SelectMemCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding RunMemoryCommand}"
+                            IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}"
+                            Content="{Binding [Tests.Start], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource Value}" Margin="0,10,0,0" Text="{Binding MemStatus}"
+                               Visibility="{Binding MemStatus, Converter={StaticResource NullToCollapsed}}"/>
+                    <ContentControl Margin="0,6,0,0" Content="{Binding MemRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

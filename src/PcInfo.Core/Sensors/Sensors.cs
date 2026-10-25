@@ -81,7 +81,11 @@ public sealed class SensorHistory
                 if (v < s.Min) s.Min = v;
                 if (v > s.Max) s.Max = v;
             }
-            while (s.Points.Count > Capacity) s.Points.Dequeue();
+            if (s.Points.Count > Capacity)
+            {
+                while (s.Points.Count > Capacity) s.Points.Dequeue();
+                Recount(s); // ушедшая точка могла быть минимумом или максимумом
+            }
         }
         Trim();
     }

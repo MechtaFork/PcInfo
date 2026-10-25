@@ -34,6 +34,7 @@ public sealed partial class PortsViewModel : ObservableObject
     [ObservableProperty] private bool _showConnections;
     [ObservableProperty] private string _filter = "";
     [ObservableProperty] private string _usbCount = "";
+    [ObservableProperty] private bool _usbEmpty;
     [ObservableProperty] private string _error = "";
 
     partial void OnFilterChanged(string value) => ApplyFilter();
@@ -91,6 +92,7 @@ public sealed partial class PortsViewModel : ObservableObject
     {
         var lang = Loc.Instance.Lang;
         UsbRows = _tree.Select(r => Row(r, lang)).ToList();
+        UsbEmpty = Loaded && _tree.Count == 0;
         UsbCount = Strings.F("Usb.Count", lang, _tree.Count(r => r.Level > 0 && r.Node.InstanceId.StartsWith("USB", StringComparison.OrdinalIgnoreCase)));
         ApplyFilter();
     }
@@ -100,10 +102,11 @@ public sealed partial class PortsViewModel : ObservableObject
         var n = r.Node;
         var parts = new List<string>();
         if (n.Manufacturer is { } m && !n.Name.Contains(m, StringComparison.OrdinalIgnoreCase)) parts.Add(m);
+        if (r.Functions is { } f) parts.Add(f);
         if (n.Speed is { } s) parts.Add(Strings.T(DeviceTree.SpeedKey(s), lang));
         if (n.MaxPowerMa is { } p) parts.Add((lang == Lang.Ru ? "до " : "up to ") + p + (lang == Lang.Ru ? " мА" : " mA"));
         if (!n.Present) parts.Add(Strings.T("Usb.Disconnected", lang));
-        if (n.ProblemCode is { } code and > 0) parts.Add(Strings.F("Usb.Problem", lang, code));
+        if (n.ProblemCode is { } code and > 0) parts.Insert(0, "⚠ " + Strings.F("Usb.Problem", lang, code));
         return new UsbRowVm(r.Level, n.Name, string.Join(" · ", parts), n.ProblemCode is > 0, r.Level == 0);
     }
 

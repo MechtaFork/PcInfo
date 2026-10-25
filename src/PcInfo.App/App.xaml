@@ -7,6 +7,7 @@
             <!-- Первым - словарь темы: ThemeService подменяет его по пути «/Themes/». -->
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="pack://application:,,,/PcInfo;component/Resources/Themes/Glass.xaml"/>
+                <ResourceDictionary Source="pack://application:,,,/PcInfo;component/Resources/ThemeExtras/Glass.xaml"/>
                 <ResourceDictionary Source="pack://application:,,,/PcInfo;component/Resources/Templates.xaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>

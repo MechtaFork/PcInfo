@@ -51,7 +51,7 @@ public sealed class WmiSource : IWmiSource
         }
     }
 
-    internal static SourceStatus Classify(ManagementStatus code) => code switch
+    public static SourceStatus Classify(ManagementStatus code) => code switch
     {
         ManagementStatus.AccessDenied or ManagementStatus.PrivilegeNotHeld => SourceStatus.AccessDenied,
         ManagementStatus.InvalidClass or ManagementStatus.InvalidNamespace or ManagementStatus.NotFound
@@ -59,7 +59,7 @@ public sealed class WmiSource : IWmiSource
         _ => SourceStatus.Error,
     };
 
-    internal static SourceStatus ClassifyHr(int hr) => unchecked((uint)hr) switch
+    public static SourceStatus ClassifyHr(int hr) => unchecked((uint)hr) switch
     {
         0x80070005 or 0x80041003 => SourceStatus.AccessDenied,
         0x8004100E or 0x80041010 or 0x80041002 => SourceStatus.NotAvailable,

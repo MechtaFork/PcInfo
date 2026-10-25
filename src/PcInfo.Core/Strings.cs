@@ -110,6 +110,7 @@ public static class Strings
         ["Sensors.Threshold.Gpu"] = ("Видеокарта", "Graphics"),
         ["Sensors.Threshold.Storage"] = ("Диски", "Disks"),
         ["Sensors.Threshold.Board"] = ("Плата", "Motherboard"),
+        ["Sensors.Apply"] = ("Применить", "Apply"),
         ["Sensors.Pause"] = ("Пауза", "Pause"),
         ["Sensors.Resume"] = ("Продолжить", "Resume"),
         ["Kind.Temperature"] = ("Температура", "Temperature"),

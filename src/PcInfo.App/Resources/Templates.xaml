@@ -8,7 +8,10 @@
     </ResourceDictionary.MergedDictionaries>
 
     <c:NullToCollapsedConverter x:Key="NullToCollapsed"/>
+    <c:NullToCollapsedConverter x:Key="NullToVisible" Invert="True"/>
     <c:BoolToVisibilityConverter x:Key="BoolToVis"/>
+    <c:ToGridLengthConverter x:Key="ToGridLength"/>
+    <c:NotConverter x:Key="Not"/>
     <c:BoolToVisibilityConverter x:Key="BoolToCollapsedInverse" Invert="True"/>
 
     <!-- Строки «подпись - значение». Колонка подписей общая на карточку (SharedSizeGroup),

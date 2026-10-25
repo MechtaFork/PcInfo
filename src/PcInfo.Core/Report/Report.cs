@@ -17,16 +17,30 @@ public static class Privacy
         ("UUID", new Regex(@"\b[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\b", RegexOptions.Compiled)),
         ("ProductKey", new Regex(@"\b([A-Z0-9]{5}-){4}[A-Z0-9]{5}\b", RegexOptions.Compiled)),
         ("Serial", new Regex(@"serial\s*(number|no\.?)?\s*[:=]|серийный номер\s*[:=]|\bs/n\s*[:=]|\bsn\s*[:=]",RegexOptions.Compiled | RegexOptions.IgnoreCase)),
-        ("IPv4", new Regex(@"\b(10|127|172|192)\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", RegexOptions.Compiled)),
+        ("IPv4", new Regex(@"\b(192\.168|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b", RegexOptions.Compiled)),
         ("UserPath", new Regex(@"[A-Za-z]:\\Users\\[^\\\s]+", RegexOptions.Compiled | RegexOptions.IgnoreCase)),
     };
+
+    private static readonly Lazy<HashSet<string>> OwnWords = new(() =>
+        Strings.Keys.SelectMany(k => { var (ru, en) = Strings.Pair(k); return Regex.Split(ru + " " + en, @"\W+"); })
+            .Where(w => w.Length > 0).Select(w => w.ToLowerInvariant()).ToHashSet());
+
+    /// <summary>
+    /// Секрет, который стоит искать: не короче 4 знаков и не обычное слово самой программы.
+    /// Имя пользователя «User» на этом ПК иначе выкидывало бы слово «user» из подписей отчёта.
+    /// </summary>
+    public static bool IsSecret(string? s) =>
+        s is not null && s.Trim().Length >= 4 && !OwnWords.Value.Contains(s.Trim().ToLowerInvariant());
+
+    private static Regex SecretRegex(string s) =>
+        new(@"(?<![\p{L}\p{N}])" + Regex.Escape(s.Trim()) + @"(?![\p{L}\p{N}])", RegexOptions.IgnoreCase);
 
     /// <summary>Нарушения в тексте: имена шаблонов и встречи секретов (имя ПК, пользователя, серийники).</summary>
     public static IReadOnlyList<string> Find(string text, IEnumerable<string>? secrets = null)
     {
         var found = Forbidden.Where(f => f.Pattern.IsMatch(text)).Select(f => f.Name).ToList();
         foreach (var s in secrets ?? Array.Empty<string>())
-            if (!string.IsNullOrWhiteSpace(s) && s.Trim().Length >= 4 && text.Contains(s.Trim(), StringComparison.OrdinalIgnoreCase))
+            if (IsSecret(s) && SecretRegex(s).IsMatch(text))
                 found.Add("secret:" + s.Trim().Length);
         return found;
     }
@@ -37,8 +51,7 @@ public static class Privacy
         foreach (var (name, p) in Forbidden)
             if (name != "Serial") text = p.Replace(text, "***");
         foreach (var s in secrets ?? Array.Empty<string>())
-            if (!string.IsNullOrWhiteSpace(s) && s.Trim().Length >= 4)
-                text = Regex.Replace(text, Regex.Escape(s.Trim()), "***", RegexOptions.IgnoreCase);
+            if (IsSecret(s)) text = SecretRegex(s).Replace(text, "***");
         return text;
     }
 

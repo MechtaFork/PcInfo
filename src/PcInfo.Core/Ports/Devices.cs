@@ -12,7 +12,8 @@ public interface IUsbSource
 }
 
 /// <summary>Строка дерева для окна: отступ (уровень) и узел.</summary>
-public sealed record TreeRow(int Level, DeviceNode Node, int Children);
+/// <summary>Functions - имена спрятанных HID-коллекций узла («Клавиатура HID, HID-совместимая мышь»).</summary>
+public sealed record TreeRow(int Level, DeviceNode Node, int Children, string? Functions = null);
 
 /// <summary>
 /// Дерево USB: контроллер -> хаб -> устройство. Строится из плоского списка узлов,
@@ -51,16 +52,25 @@ public static class DeviceTree
         void Walk(DeviceNode n, int level)
         {
             if (level > MaxDepth || !seen.Add(n.InstanceId)) return;
-            var kids = children.TryGetValue(n.InstanceId, out var k)
+            var all = children.TryGetValue(n.InstanceId, out var k)
                 ? k.Where(c => !seen.Contains(c.InstanceId)).OrderBy(c => c.Name, StringComparer.CurrentCulture).ToList()
                 : new List<DeviceNode>();
-            rows.Add(new TreeRow(level, n, kids.Count));
+            // HID-коллекции («HID-совместимое устройство» по пять штук) не строками, а подписью
+            // к своему USB-интерфейсу: дерево остаётся читаемым, ничего не теряется.
+            var hid = all.Where(IsHidCollection).ToList();
+            var kids = all.Where(c => !IsHidCollection(c)).ToList();
+            foreach (var h in hid) seen.Add(h.InstanceId);
+            var functions = hid.Count == 0 ? null : string.Join(", ", hid.Select(h => h.Name).Distinct());
+            rows.Add(new TreeRow(level, n, kids.Count, functions));
             foreach (var c in kids) Walk(c, level + 1);
         }
 
         foreach (var r in roots) Walk(r, 0);
         return rows;
     }
+
+    public static bool IsHidCollection(DeviceNode n) =>
+        n.InstanceId.StartsWith("HID\\", StringComparison.OrdinalIgnoreCase);
 
     public static string SpeedKey(UsbSpeed s) => s switch
     {

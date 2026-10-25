@@ -43,19 +43,27 @@ public static class ThemeService
 {
     public static string Current { get; private set; } = ThemeCatalog.DefaultId;
 
+    /// <summary>Словарь темы (копия Paint) и словарь добавок программы подменяются по пути.</summary>
+    private static void Replace(System.Collections.ObjectModel.Collection<ResourceDictionary> merged, string folder, string theme, int insertAt)
+    {
+        var fresh = new ResourceDictionary { Source = new Uri($"pack://application:,,,/PcInfo;component/Resources{folder}{theme}.xaml") };
+        for (var i = 0; i < merged.Count; i++)
+            if (merged[i].Source?.OriginalString.Contains(folder, StringComparison.Ordinal) == true)
+            {
+                merged[i] = fresh;
+                return;
+            }
+        merged.Insert(Math.Min(insertAt, merged.Count), fresh);
+    }
+
     public static string Apply(string? id)
     {
         var theme = ThemeCatalog.Normalize(id);
         var app = Application.Current;
         if (app is not null)
         {
-            var merged = app.Resources.MergedDictionaries;
-            var fresh = new ResourceDictionary { Source = new Uri($"pack://application:,,,/PcInfo;component/Resources/Themes/{theme}.xaml") };
-            var index = -1;
-            for (var i = 0; i < merged.Count; i++)
-                if (merged[i].Source?.OriginalString.Contains("/Themes/", StringComparison.Ordinal) == true) index = i;
-            if (index >= 0) merged[index] = fresh;
-            else merged.Insert(0, fresh);
+            Replace(app.Resources.MergedDictionaries, "/Themes/", theme, 0);
+            Replace(app.Resources.MergedDictionaries, "/ThemeExtras/", theme, 1);
         }
         Current = theme;
         return theme;

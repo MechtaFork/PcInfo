@@ -1,0 +1,246 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Media;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using PcInfo.App.Services;
+using PcInfo.App.ViewModels;
+using PcInfo.App.Views;
+using PcInfo.Core;
+using PcInfo.Core.Settings;
+
+namespace PcInfo.App;
+
+public partial class MainWindow : Window
+{
+    /// <summary>Уже этой ширины окно перестраивается: навигация уходит наверх.</summary>
+    public const double CompactWidth = 900;
+
+    private readonly MainViewModel _vm;
+    private readonly bool _persist;
+    private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private bool _smoke;
+
+    public MainWindow(MainViewModel vm, bool persistPlacement)
+    {
+        InitializeComponent();
+        _vm = vm;
+        _persist = persistPlacement;
+        // Данные - корню, а не окну: законы вида раскладывают корень отдельно от окна.
+        Root.DataContext = vm;
+        ReportPage.DataContext = vm;
+        NavHardware.IsChecked = true;
+        Relabel();
+        Loc.Instance.Changed += Relabel;
+        vm.PropertyChanged += OnVmChanged;
+        vm.Sensors.Alert += _ => { if (!_smoke) SystemSounds.Exclamation.Play(); };
+        _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); vm.Toast = ""; };
+        AddHandler(SensorsView.RestartAdminEvent, new RoutedEventHandler((_, _) => RestartAsAdmin()));
+        SizeChanged += (_, e) => ApplyLayout(e.NewSize.Width);
+        StateChanged += (_, _) => OnStateChanged();
+        Loaded += async (_, _) =>
+        {
+            vm.Sensors.Start();
+            await vm.Hardware.LoadAsync();
+        };
+        SourceInitialized += (_, _) => RestorePlacement();
+        Closing += OnClosing;
+    }
+
+    public MainViewModel ViewModel => _vm;
+
+    public static bool IsCompact(double width) => width < CompactWidth;
+
+    /// <summary>Узкое окно: навигация строкой сверху; широкое - колонкой слева.</summary>
+    public void ApplyLayout(double width)
+    {
+        var compact = IsCompact(width);
+        // В узком окне у кнопок заголовка только значки (подписи - в подсказках), иначе они
+        // наезжают на название программы.
+        AdminText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        ThemeName.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        if (compact)
+        {
+            NavColumn.Width = new GridLength(0);
+            NavRow.Height = GridLength.Auto;
+            Grid.SetRow(Nav, 0);
+            Grid.SetColumn(Nav, 0);
+            Grid.SetColumnSpan(Nav, 2);
+            Nav.Orientation = Orientation.Horizontal;
+            Nav.Margin = new Thickness(0, 0, 0, 10);
+            foreach (var r in Nav.Children.OfType<RadioButton>()) r.Margin = new Thickness(0, 0, 4, 4);
+        }
+        else
+        {
+            NavColumn.Width = new GridLength(208);
+            NavRow.Height = new GridLength(0);
+            Grid.SetRow(Nav, 1);
+            Grid.SetColumnSpan(Nav, 1);
+            Nav.Orientation = Orientation.Vertical;
+            Nav.Margin = new Thickness(0, 0, 12, 0);
+            foreach (var r in Nav.Children.OfType<RadioButton>()) r.Margin = new Thickness(0, 0, 0, 4);
+        }
+    }
+
+    private void OnStateChanged()
+    {
+        // Развёрнутое окно с WindowChrome вылезает за экран на толщину рамки.
+        Frame.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
+        MaxButton.Content = WindowState == WindowState.Maximized ? "" : "";
+    }
+
+    private void OnVmChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(MainViewModel.Page): ShowPage(); break;
+            case nameof(MainViewModel.Theme):
+            case nameof(MainViewModel.IsAdmin): Relabel(); break;
+            case nameof(MainViewModel.Toast):
+                _toastTimer.Stop();
+                if (!string.IsNullOrEmpty(_vm.Toast)) _toastTimer.Start();
+                break;
+        }
+    }
+
+    private void OnNav(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton { Tag: string tag } && Enum.TryParse<AppPage>(tag, out var page)) _vm.Page = page;
+    }
+
+    /// <summary>Показать страницу (тесты зовут напрямую).</summary>
+    public void ShowPage()
+    {
+        HardwarePage.Visibility = _vm.Page == AppPage.Hardware ? Visibility.Visible : Visibility.Collapsed;
+        SensorsPage.Visibility = _vm.Page == AppPage.Sensors ? Visibility.Visible : Visibility.Collapsed;
+        PortsPage.Visibility = _vm.Page == AppPage.Ports ? Visibility.Visible : Visibility.Collapsed;
+        TestsPage.Visibility = _vm.Page == AppPage.Tests ? Visibility.Visible : Visibility.Collapsed;
+        ReportPage.Visibility = _vm.Page == AppPage.Report ? Visibility.Visible : Visibility.Collapsed;
+        RefreshButton.Visibility = _vm.Page is AppPage.Hardware or AppPage.Ports ? Visibility.Visible : Visibility.Collapsed;
+        CopyButton.Visibility = _vm.Page is AppPage.Hardware or AppPage.Ports ? Visibility.Visible : Visibility.Collapsed;
+        var radio = _vm.Page switch
+        {
+            AppPage.Sensors => NavSensors,
+            AppPage.Ports => NavPorts,
+            AppPage.Tests => NavTests,
+            AppPage.Report => NavReport,
+            _ => NavHardware,
+        };
+        if (radio.IsChecked != true) radio.IsChecked = true;
+        Relabel();
+    }
+
+    private void Relabel()
+    {
+        var lang = Loc.Instance.Lang;
+        PageTitle.Text = Strings.T("Nav." + _vm.Page, lang);
+        AdminText.Text = Strings.T(_vm.IsAdmin ? "Admin.Yes" : "Admin.No", lang);
+        AdminButton.IsEnabled = !_vm.IsAdmin;
+        AdminButton.ToolTip = AdminText.Text + ". " + Strings.T("Admin.Restart.Hint", lang);
+        ThemeName.Text = ThemeCatalog.Name(_vm.Theme, lang);
+        ThemeList.ItemsSource = ThemeCatalog.All.Select(t => new { t.Id, Name = ThemeCatalog.Name(t.Id, lang) }).ToList();
+    }
+
+    private void OnThemeButton(object sender, RoutedEventArgs e) => ThemePopup.IsOpen = !ThemePopup.IsOpen;
+
+    private void OnThemePicked(object sender, RoutedEventArgs e)
+    {
+        ThemePopup.IsOpen = false;
+        if (sender is Button { Tag: string id }) _vm.SetTheme(id);
+    }
+
+    private void OnCopy(object sender, RoutedEventArgs e) =>
+        _vm.ShowToast(ClipboardText.Set(_vm.CurrentText()) ? Strings.T("Top.Copied", Loc.Instance.Lang) : Strings.F("Tests.Failed", Loc.Instance.Lang, "clipboard"));
+
+    private void OnRestartAdmin(object sender, RoutedEventArgs e) => RestartAsAdmin();
+
+    private void RestartAsAdmin()
+    {
+        if (_vm.IsAdmin) return;
+        try
+        {
+            Process.Start(new ProcessStartInfo(_vm.Services.ExePath) { UseShellExecute = true, Verb = "runas" });
+            Close();
+        }
+        catch (Win32Exception)
+        {
+            _vm.ShowToast(Strings.T("Admin.Restart.Failed", Loc.Instance.Lang));
+        }
+    }
+
+    private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void OnMaximize(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void OnClose(object sender, RoutedEventArgs e) => Close();
+
+    private void RestorePlacement()
+    {
+        if (!_persist) return;
+        var p = WindowPlacement.Restore(SettingsStore.LoadWindow(), SettingsStore.Screens(), Width, Height, MinWidth, MinHeight);
+        Width = p.Width;
+        Height = p.Height;
+        if (p.Left is { } l && p.Top is { } t)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Left = l;
+            Top = t;
+        }
+        if (p.Maximized) WindowState = WindowState.Maximized;
+    }
+
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (_persist)
+        {
+            var r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+            if (double.IsFinite(r.Width) && r.Width > 0)
+                SettingsStore.SaveWindow(new WindowPlacement.Placement(r.Left, r.Top, r.Width, r.Height, WindowState == WindowState.Maximized));
+        }
+        Detach();
+        _vm.Dispose();
+    }
+
+    /// <summary>Отписаться от общих событий (язык - статический): иначе закрытое окно живёт вечно.</summary>
+    public void Detach()
+    {
+        Loc.Instance.Changed -= Relabel;
+        _vm.PropertyChanged -= OnVmChanged;
+        _toastTimer.Stop();
+    }
+
+    /// <summary>
+    /// Проверка запуска (--smoke): собрать сведения, пройти все страницы с раскладкой и
+    /// выйти. Окно при этом за краем экрана и без фокуса.
+    /// </summary>
+    public void RunSmokeAndExit()
+    {
+        _smoke = true;
+        var deadline = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+        deadline.Tick += (_, _) => Application.Current.Shutdown(2);
+        deadline.Start();
+        Loaded += async (_, _) =>
+        {
+            var sw = Stopwatch.StartNew();
+            while (_vm.Hardware.Snapshot is null) await Task.Delay(100);
+            Console.WriteLine($"smoke: hardware {sw.ElapsedMilliseconds} ms");
+            await _vm.Ports.RefreshAsync();
+            Console.WriteLine($"smoke: ports {sw.ElapsedMilliseconds} ms");
+            await _vm.Sensors.TickAsync();
+            Console.WriteLine($"smoke: sensors {sw.ElapsedMilliseconds} ms");
+            foreach (var page in Enum.GetValues<AppPage>())
+            {
+                _vm.Page = page;
+                UpdateLayout();
+                await Task.Delay(50);
+                Console.WriteLine($"smoke: page {page} {sw.ElapsedMilliseconds} ms");
+            }
+            var ok = _vm.Hardware.Sections.Count > 0;
+            Console.WriteLine($"smoke: sections={_vm.Hardware.Sections.Count} usb={_vm.Ports.UsbRows.Count} ports={_vm.Ports.ListeningRows.Count} sensors={_vm.Sensors.History.SeriesCount}");
+            Close();
+            Application.Current.Shutdown(ok ? 0 : 1);
+        };
+    }
+}
