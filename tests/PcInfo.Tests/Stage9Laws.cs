@@ -89,16 +89,15 @@ public class Stage9Laws
     [Fact]
     public void Полный_прогон_на_поддельных_даёт_все_части_историю_и_отчёт()
     {
-        WpfRunner.Run(() =>
+        var ui = WpfRunner.Invoke(Fast);
+        try
         {
-            var ui = Fast();
-            try
+            var full = ui.Vm.FullRun;
+            var run = WpfRunner.Invoke(() => full.RunAsync());
+            Assert.True(WpfRunner.Invoke(() => full.IsRunning || run.IsCompleted));
+            Assert.True(WpfRunner.WaitFor(() => run.IsCompleted), WpfRunner.Invoke(() => full.StageText));
+            WpfRunner.Run(() =>
             {
-                var full = ui.Vm.FullRun;
-                var run = full.RunAsync();
-                Assert.True(full.IsRunning);
-                Pump(() => run.IsCompleted);
-                Assert.True(run.IsCompleted, full.StageText);
                 Assert.Equal(Strings.T("Tests.Done", Loc.Instance.Lang), full.Status);
                 var p = full.LastParts!;
                 Assert.NotNull(p.Cpu);
@@ -124,32 +123,31 @@ public class Stage9Laws
                 ViewChecks.Save(png, "FullRun-png");
                 Assert.Empty(ViewChecks.Problems(ui.Root, wide, "full-run"));
                 Assert.Empty(ViewChecks.Problems(ui.Root, ui.Render(AppPage.Tests, 640, 6400), "full-run-640"));
-            }
-            finally { ui.Close(); }
-        });
+            });
+        }
+        finally { WpfRunner.Run(ui.Close); }
     }
 
     [Fact]
     public void Отмена_полного_прогона_останавливает_всё()
     {
-        WpfRunner.Run(() =>
+        var ui = WpfRunner.Invoke(Fast);
+        try
         {
-            var ui = Fast();
-            try
+            var full = ui.Vm.FullRun;
+            WpfRunner.Run(() => full.StressTime = TimeSpan.FromSeconds(30));
+            var run = WpfRunner.Invoke(() => full.RunAsync());
+            Assert.True(WpfRunner.WaitFor(() => ui.Vm.Stress.IsRunning, 5000));
+            WpfRunner.Run(full.Cancel);
+            Assert.True(WpfRunner.WaitFor(() => run.IsCompleted, 15000));
+            WpfRunner.Run(() =>
             {
-                var full = ui.Vm.FullRun;
-                full.StressTime = TimeSpan.FromSeconds(30);
-                var run = full.RunAsync();
-                Pump(() => ui.Vm.Stress.IsRunning, 2000);
-                full.Cancel();
-                Pump(() => run.IsCompleted, 10000);
-                Assert.True(run.IsCompleted);
                 Assert.Equal(Strings.T("Tests.Cancelled", Loc.Instance.Lang), full.Status);
                 Assert.False(ui.Vm.Stress.IsRunning || ui.Vm.Perf.IsRunning || ui.Vm.Tests.IsRunning || ui.Vm.Gpu.IsRunning);
                 Assert.Null(full.LastParts);
-            }
-            finally { ui.Close(); }
-        });
+            });
+        }
+        finally { WpfRunner.Run(ui.Close); }
     }
 
     [Fact]

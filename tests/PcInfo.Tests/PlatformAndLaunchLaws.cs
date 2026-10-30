@@ -177,9 +177,15 @@ public class ProjectFilesLaws
     [Fact]
     public void Число_законов_в_README_совпадает_с_кодом()
     {
-        var cases = typeof(ProjectFilesLaws).Assembly.GetTypes().SelectMany(t => t.GetMethods())
+        // Пробы подбора эталона (Kind=Calibrate) - не законы; у теорий считаются их случаи (InlineData и MemberData).
+        static bool Calibrate(System.Reflection.MethodInfo m) => m.GetCustomAttributes(typeof(TraitAttribute), false).Length > 0
+            && m.CustomAttributes.Any(a => a.AttributeType == typeof(TraitAttribute) && a.ConstructorArguments.Count == 2
+                && (string?)a.ConstructorArguments[1].Value == "Calibrate");
+        static int MemberCases(System.Reflection.MethodInfo m) => m.GetCustomAttributes(typeof(MemberDataAttribute), false).Cast<MemberDataAttribute>()
+            .Sum(md => (m.DeclaringType!.GetMethod(md.MemberName)?.Invoke(null, null) as IEnumerable<object[]>)?.Count() ?? 0);
+        var cases = typeof(ProjectFilesLaws).Assembly.GetTypes().SelectMany(t => t.GetMethods()).Where(m => !Calibrate(m))
             .Sum(m => m.GetCustomAttributes(typeof(TheoryAttribute), false).Length > 0
-                ? m.GetCustomAttributes(typeof(InlineDataAttribute), false).Length
+                ? m.GetCustomAttributes(typeof(InlineDataAttribute), false).Length + MemberCases(m)
                 : m.GetCustomAttributes(typeof(FactAttribute), false).Length);
         var root = Fixtures.RepoRoot;
         Assert.Contains($"{cases} законов xUnit", File.ReadAllText(Path.Combine(root, "README.ru.md")));

@@ -3,7 +3,8 @@
 **Version 1.0.0, not released yet** (waiting for review). A Windows utility that shows what is inside the PC:
 graphics, processor, memory sticks, disks with SMART, motherboard, monitors and Windows; temperatures and load
 as live charts with an overheat warning; USB devices and open network ports with the program that holds each
-one; quick disk and memory tests; a "my PC" report without serial numbers.
+one; performance tests like AnTuTu and AIDA64 (CPU and GPU stress and throttling, scores, cache and memory,
+disk, memory stability, latency, a full run with a report); a "my PC" report without serial numbers.
 
 [![Status](https://img.shields.io/badge/status-not_released-orange)](#) [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![WPF](https://img.shields.io/badge/.NET_8_WPF-512BD4?logo=dotnet&logoColor=white)](https://learn.microsoft.com/dotnet/desktop/wpf/) [![Built with Claude Code](https://img.shields.io/badge/Built_with-Claude_Code-D97757?logo=claude&logoColor=white)](https://claude.com/claude-code)
 
@@ -17,10 +18,11 @@ Code, tests and docs are written by Claude (Anthropic) in Claude Code. Ideas, te
 
 | Page | What |
 |---|---|
+| Overview | Like Performance in Task Manager: processor, memory, every disk, every graphics card, network - a small chart and % for each; the chosen one gets a big chart for 60 s or 5 min, temperature and clock, and "used of total" for memory, disks and video memory |
 | Hardware | Processor (cores, threads, clocks, cache), graphics (video memory as in Task Manager, driver, display mode), memory (total, slots, every stick: size, speed, type, maker), disks (type, bus, health, SMART: temperature, wear, power-on hours), board and BIOS, monitors from EDID (model, diagonal, native resolution, refresh), Windows |
-| Sensors | Temperatures, load, clocks, fans, power; a chart of the chosen sensor and small charts for 5 minutes; an overheat warning once per episode; limits for CPU, GPU, disks and board |
-| Ports and devices | USB tree: controller - hub - device, speed, power, problems; listening network ports (TCP/UDP, address, PID, program and path); connections on demand. View only: nothing is closed |
-| Tests | Disk: sequential and random read and write on a temporary file without the Windows cache (always deleted, even when cancelled). Memory: bandwidth, latency and a check of its own buffer - not a full memtest |
+| Sensors | Temperatures, load, clocks, fans, power, video memory; a chart of the chosen sensor (click the chart for the HH:MM:SS time and value of a point) and small charts for 5 minutes; a "To top" button in the long list; an overheat warning once per episode; limits for CPU, GPU, disks and board. Without administrator rights silent sensors show "-", not "0 MHz", and the CPU clock comes from Windows |
+| Ports and devices | USB tree: controller - hub - device, the name the device reports itself, port and hub ("port 3, hub 2, USB 2.0 port"), free ports, speed, power, problems; listening network ports (TCP/UDP, address, PID, program and path); connections on demand. View only: nothing is closed |
+| Tests | Full run with one button (about 8 minutes): an overall score and CPU, memory, disk and GPU part scores, an HTML report with charts and a PNG. CPU stress (integer, AVX2 floating point, mixed; 5/15/30 min or no limit, only Stop) with charts and a throttling verdict (by how many %, after how many seconds, overheating or power limit). CPU score on 1 core and all cores (integer, floating point, Deflate, AES, SHA-256, sorting; 3 runs and the spread). Cache and memory L1/L2/L3/RAM. Memory stability (not a MemTest86 replacement). Latency and timers. GPU on DirectX 11: 3 scenes (FPS and 1 % low), FP32/FP64 and memory, GPU stress and combined stress. Disk: sequential 1 MB and 4 KB at queue depth 1 and 32 (the temporary file is always deleted). Memory: bandwidth, latency, a check of its own buffer. The history of all runs and a comparison of any two |
 | Report | "My PC" as a PNG image and Markdown text without serial numbers, MAC, UUID, user or computer name |
 
 | Sensors | Ports and devices |
@@ -30,13 +32,15 @@ Code, tests and docs are written by Claude (Anthropic) in Claude Code. Ideas, te
 | ![Tests](docs/images/tests.png) | ![Light theme](docs/images/light.png) |
 
 The report as an image (for the made-up laptop from the tests): [docs/images/report.png](docs/images/report.png).
-Narrow window: [docs/images/narrow.png](docs/images/narrow.png). The screenshots show the Russian interface;
+Overview: [docs/images/overview.png](docs/images/overview.png). Narrow window: [docs/images/narrow.png](docs/images/narrow.png). The screenshots show the Russian interface;
 English is one click away.
 
 ## Administrator rights and the sensor driver
 
-The app runs with user rights. Without administrator rights disk SMART and some sensors (CPU core and board
-temperatures, fans) are hidden - the app says so and offers "Restart as administrator". CPU and board
+The app runs with user rights. Without administrator rights disk SMART and some sensors (CPU temperatures, power
+and per-core clocks, board sensors, fans) are hidden - the app says so and offers "Restart as administrator".
+Driver time (DPC) in "Latency and timers" is not measured: without rights it is a note, with rights "not measured
+in this version". CPU and board
 temperatures are read by LibreHardwareMonitor through the [PawnIO](https://pawnio.eu) driver; the app does not
 install it, it only shows whether it is installed.
 
@@ -48,19 +52,25 @@ install it, it only shows whether it is installed.
 ## Layout
 
 - `src/PcInfo.Core` - the core without WPF: parsing WMI, DXGI, registry and EDID answers, units, sections,
-  sensor history and overheat, port tables, USB tree, disk and memory tests, the report and the privacy check.
+  sensor frame and history, overheat, Overview, port tables, USB tree and names, tests (stress, throttling, scores,
+  cache, stability, latency, disk, memory, full run, JSON history), reports and the privacy check.
 - `src/PcInfo.Platform` - real Windows sources: WMI/CIM, DXGI, registry, display modes, LibreHardwareMonitorLib,
-  IP Helper, Configuration Manager and USB hubs, the unbuffered file.
+  PDH counters (CPU clock, disks), IP Helper, Configuration Manager and USB hubs, the unbuffered file (queue depth 32
+  through own handles), DirectX 11 through Vortice (rendering into a texture, no window).
 - `src/PcInfo.App` - the WPF window: five Paint Pro themes, Russian and English, a narrow layout, the window
   remembers its size and place.
 
 ## Checks
 
-188 xUnit laws: random and broken WMI answers never crash collection, EDID and port tables round-trip, units
-and rounding, two hours of accelerated sensor history do not grow, one overheat warning per episode, the test
-file is always deleted, the report has nothing private; the window is checked by off-screen renders in all
-five themes, wide and narrow, in two languages (font size, WCAG AA contrast of what is drawn, clipping,
-overlaps, broken words); 20 real launches in a row without handle growth.
+247 xUnit laws: random and broken WMI answers never crash collection, EDID and port tables round-trip, units
+and rounding, two hours of accelerated sensor history do not grow, one overheat warning per episode, a zero
+from a sensor without rights is "no data", sensor ids are unique, the memory test takes no more than chosen,
+stress stops within a fraction of a second, throttling on synthetic series, the history survives a broken file,
+comparison is symmetric, GPU compute matches the CPU (on WARP), the test file is always deleted, reports have
+nothing private; the window is checked by off-screen renders in all five themes, wide and narrow, in two
+languages and as whole pages (font size, WCAG AA contrast of what is drawn, clipping, overlaps, broken words);
+20 real launches in a row and 16 windows with real sources without handle growth. Test loads in the laws last
+fractions of a second on 1-2 threads.
 Branch coverage: [coverage/summary.md](coverage/summary.md) (core >= 90 %, all non-UI code >= 80 %),
 mutants: [coverage/mutants.md](coverage/mutants.md).
 
@@ -72,4 +82,5 @@ py -3.13 tools/mutate.py                # mutants
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Sensors - [LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (MPL-2.0).
+MIT, see [LICENSE](LICENSE). Sensors - [LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (MPL-2.0),
+DirectX 11 - [Vortice.Windows](https://github.com/amerkoleci/Vortice.Windows) (MIT).

@@ -82,7 +82,7 @@ public class GpuLaws
 
     /// <summary>Подбор эталона (не закон): PCINFO_GPU_CALIBRATE=файл - FPS сцен и вычисления первой настоящей видеокарты.</summary>
     [Fact]
-    [Trait("Kind", "Launch")]
+    [Trait("Kind", "Calibrate")]
     public void Калибровка_эталона_видеокарты()
     {
         var path = Environment.GetEnvironmentVariable("PCINFO_GPU_CALIBRATE");

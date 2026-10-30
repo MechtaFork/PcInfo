@@ -64,7 +64,7 @@ public class Stage7Laws
 
     /// <summary>Подбор эталона (не закон): PCINFO_CALIBRATE=файл - баллы этого ПК за 0,5 с на тест.</summary>
     [Fact]
-    [Trait("Kind", "Launch")]
+    [Trait("Kind", "Calibrate")]
     public void Калибровка_эталона()
     {
         var path = Environment.GetEnvironmentVariable("PCINFO_CALIBRATE");

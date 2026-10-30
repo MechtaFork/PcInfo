@@ -31,28 +31,34 @@ public class GpuVmLaws
     [Fact]
     public void Счёт_и_вычисления_строки_баллы_и_нет_FP64()
     {
-        WpfRunner.Run(() =>
+        var ui = WpfRunner.Invoke(() => new UiHarness());
+        try
         {
-            var ui = new UiHarness();
-            try
+            var g = ui.Vm.Gpu;
+            WpfRunner.Run(() =>
             {
-                var g = ui.Vm.Gpu;
                 Assert.Single(g.Adapters); // программная WARP не показана, раз есть настоящая
                 Assert.Equal(0, g.SelectedAdapter);
                 g.SceneSeconds = 0.02;
-                var t = g.Run3DAsync();
-                Pump(() => t.IsCompleted);
+            });
+            var t = WpfRunner.Invoke(() => g.Run3DAsync());
+            Assert.True(WpfRunner.WaitFor(() => t.IsCompleted));
+            WpfRunner.Run(() =>
+            {
                 Assert.Equal(4, g.SceneRows.Count);
                 Assert.All(g.LastScenes!, s => Assert.True(s.Stats.AvgFps > 0 && s.Score > 0));
                 Assert.Equal("gpu.3d", ui.Vm.BenchHistory.Records[^1].TestId);
                 ((FakeGpuBench)ui.Vm.Services.Gpu!).HasFp64 = false;
-                var c = g.RunComputeAsync();
-                Pump(() => c.IsCompleted);
+            });
+            var c = WpfRunner.Invoke(() => g.RunComputeAsync());
+            Assert.True(WpfRunner.WaitFor(() => c.IsCompleted));
+            WpfRunner.Run(() =>
+            {
                 Assert.Equal(Strings.T("Gpu.NoFp64", Loc.Instance.Lang), g.ComputeRows[1].Value);
                 Assert.Equal(Strings.T("Tests.Done", Loc.Instance.Lang), g.Status);
-            }
-            finally { ui.Close(); }
-        });
+            });
+        }
+        finally { WpfRunner.Run(ui.Close); }
     }
 
     [Fact]
@@ -92,28 +98,29 @@ public class GpuVmLaws
     [Fact]
     public void Совместный_стресс_останавливает_и_процессор_и_видеокарту()
     {
-        WpfRunner.Run(() =>
+        var ui = WpfRunner.Invoke(() => new UiHarness());
+        try
         {
-            var ui = new UiHarness();
-            try
+            var g = ui.Vm.Gpu;
+            var cpu = WpfRunner.Invoke(() =>
             {
-                var g = ui.Vm.Gpu;
                 g.CpuThreads = 1;
                 g.CpuPriority = ThreadPriority.BelowNormal;
                 g.DurationOverride = TimeSpan.FromMilliseconds(300);
                 g.StartStress(true);
-                var cpu = g.CpuSession!;
-                Assert.True(cpu.IsRunning || cpu.Ops >= 0);
-                Pump(() => { g.Tick(); return !g.IsStressing; }, 5000);
-                Assert.False(g.IsStressing);
+                return g.CpuSession!;
+            });
+            Assert.True(WpfRunner.WaitFor(() => { g.Tick(); return !g.IsStressing; }, 10000));
+            WpfRunner.Run(() =>
+            {
                 Assert.Equal(0, cpu.AliveThreads);
                 Assert.True(g.LastWasCombined);
                 Assert.Equal("gpu.stress.combined", ui.Vm.BenchHistory.Records[^1].TestId);
                 Assert.Equal(Strings.T("Stress.Done", Loc.Instance.Lang), g.Status);
                 Assert.Contains("cpu.ops", ui.Vm.BenchHistory.Records[^1].Metrics.Keys);
-            }
-            finally { ui.Close(); }
-        });
+            });
+        }
+        finally { WpfRunner.Run(ui.Close); }
     }
 
     [Fact]

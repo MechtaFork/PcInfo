@@ -49,6 +49,22 @@ internal static class WpfRunner
 
     public static T Invoke<T>(Func<T> func) => Dispatcher.Invoke(func);
 
+    /// <summary>
+    /// Ждать условия С ПОТОКА ТЕСТА (не изнутри Run): поток окна свободен и доделывает продолжения async-методов,
+    /// запущенных на нём. Изнутри Run ждать нельзя - продолжения встают в очередь занятого диспетчера (под нагрузкой
+    /// мутантов полный прогон «висел» на шаге 5).
+    /// </summary>
+    public static bool WaitFor(Func<bool> condition, int timeoutMs = 30000)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (sw.ElapsedMilliseconds < timeoutMs)
+        {
+            if (Invoke(condition)) return true;
+            Thread.Sleep(10);
+        }
+        return Invoke(condition);
+    }
+
     /// <summary>Дать диспетчеру доделать отложенное (привязки, раскладку).</summary>
     public static void Pump() => Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 }
