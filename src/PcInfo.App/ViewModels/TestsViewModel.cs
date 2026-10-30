@@ -72,6 +72,9 @@ public sealed partial class TestsViewModel : ObservableObject
     /// <summary>Стресс процессора (этап 6) - своя модель, карточка на этой же странице.</summary>
     public StressViewModel? Stress { get; set; }
 
+    /// <summary>Счёт, кэш и память, стабильность, задержки (этап 7).</summary>
+    public PerfViewModel? Perf { get; set; }
+
     public DiskResult? LastDisk { get; private set; }
     public MemResult? LastMem { get; private set; }
 
@@ -117,7 +120,11 @@ public sealed partial class TestsViewModel : ObservableObject
         new InfoRow(Strings.T("Tests.SeqRead", lang), Units.Rate(r.SeqRead, lang)),
         new InfoRow(Strings.T("Tests.RndWrite", lang), $"{Units.Rate(r.RndWrite, lang)} ({Strings.F("Tests.Iops", lang, Units.Number(r.RndWriteIops, 0, lang))})"),
         new InfoRow(Strings.T("Tests.RndRead", lang), $"{Units.Rate(r.RndRead, lang)} ({Strings.F("Tests.Iops", lang, Units.Number(r.RndReadIops, 0, lang))})"),
-    };
+    }.Concat(r.RndReadQ32 > 0 ? new[]
+    {
+        new InfoRow(Strings.T("Tests.RndWriteQ32", lang), $"{Units.Rate(r.RndWriteQ32, lang)} ({Strings.F("Tests.Iops", lang, Units.Number(r.RndWriteQ32Iops, 0, lang))})"),
+        new InfoRow(Strings.T("Tests.RndReadQ32", lang), $"{Units.Rate(r.RndReadQ32, lang)} ({Strings.F("Tests.Iops", lang, Units.Number(r.RndReadQ32Iops, 0, lang))})"),
+    } : Array.Empty<InfoRow>()).ToArray();
 
     [RelayCommand]
     public async Task RunMemoryAsync()

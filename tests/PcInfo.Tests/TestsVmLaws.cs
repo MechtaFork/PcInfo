@@ -37,7 +37,7 @@ public class TestsVmLaws
         await vm.RunDiskAsync();
         Assert.False(vm.IsRunning);
         Assert.Equal(Strings.T("Tests.Done", Loc.Instance.Lang), vm.DiskStatus);
-        Assert.Equal(4, vm.DiskRows.Count);
+        Assert.Equal(6, vm.DiskRows.Count); // + очередь 32 (этап 7)
         Assert.NotNull(vm.LastDisk);
         Assert.Single(fs.Created);
         Assert.Empty(fs.Existing);

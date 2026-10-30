@@ -53,6 +53,20 @@ internal sealed class UiHarness
         Vm.Tests.Folder = @"D:\Temp"; // в кадрах README - не путь с именем пользователя
         Vm.Tests.DiskRows = TestsViewModel.DiskResultRows(new DiskResult(3.1e9, 3.4e9, 210e6, 70e6, 51000, 17000), PcInfo.App.Services.Loc.Instance.Lang);
         Vm.Tests.MemRows = TestsViewModel.MemResultRows(new MemResult(18e9, 25e9, 14e9, 82.5, 1L << 30, 0), PcInfo.App.Services.Loc.Instance.Lang);
+        var lang = PcInfo.App.Services.Loc.Instance.Lang;
+        Vm.Perf.ScoreRows = PerfViewModel.ScoreRowsOf(new[]
+        {
+            new ScoreResult("int", 1012, 12450, 1.1, 0.6), new ScoreResult("float", 998, 10870, 1.8, 0.9),
+            new ScoreResult("deflate", 1005, 9800, 2.4, 3.1), new ScoreResult("aes", 1001, 6100, 1.9, 4.4),
+            new ScoreResult("sha256", 997, 14100, 0.9, 1.2), new ScoreResult("sort", 1003, 10400, 2.2, 1.9),
+        }, lang);
+        Vm.Perf.CacheRows = PerfViewModel.CacheRowsOf(new[]
+        {
+            new CacheResult("L1", 16384, 3.1e11, 1.6e11, 1.5e11, 0.9), new CacheResult("L2", 2L << 20, 1.2e11, 7e10, 8e10, 2.6),
+            new CacheResult("L3", 16L << 20, 6e10, 4e10, 4.5e10, 10.2), new CacheResult("RAM", 512L << 20, 2.4e10, 1.9e10, 1.7e10, 78.5),
+        }, lang);
+        Vm.Perf.StabilityRows = PerfViewModel.StabilityRowsOf(new StabilityResult(4L << 30, 2, 0, 38, false), lang);
+        Vm.Perf.LatencyRows = PerfViewModel.LatencyRowsOf(new LatencyResult(0.42, 1.31, 2.05, 3, 412, 8), false, lang);
         Vm.RebuildReport();
     }
 

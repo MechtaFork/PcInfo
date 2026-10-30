@@ -24,6 +24,17 @@ public interface IBenchFile : IDisposable
     void Write(long offset, int count);
     void Read(long offset, int count);
     void Flush();
+
+    /// <summary>
+    /// Пачка случайных запросов с глубиной очереди <paramref name="depth"/> (QD32 - 32 запроса сразу). По умолчанию -
+    /// по одному; настоящий файл открывает depth своих дескрипторов и шлёт запросы параллельно.
+    /// </summary>
+    void RandomBatch(IReadOnlyList<long> offsets, int count, bool write, int depth)
+    {
+        foreach (var o in offsets)
+            if (write) Write(o, count);
+            else Read(o, count);
+    }
 }
 
 public interface IBenchFileSystem
@@ -37,7 +48,8 @@ public interface IBenchFileSystem
 
 public sealed record DiskOptions(long FileBytes, int SeqBlock = 1 << 20, int RndBlock = 4096, double RndSeconds = 3, int RndMaxOps = 500_000);
 
-public sealed record DiskResult(double SeqWrite, double SeqRead, double RndWrite, double RndRead, double RndWriteIops, double RndReadIops);
+public sealed record DiskResult(double SeqWrite, double SeqRead, double RndWrite, double RndRead, double RndWriteIops, double RndReadIops,
+    double RndWriteQ32 = 0, double RndReadQ32 = 0, double RndWriteQ32Iops = 0, double RndReadQ32Iops = 0);
 
 public sealed record BenchProgress(string StageKey, double Fraction);
 
@@ -101,7 +113,11 @@ public static class DiskBenchmark
             var (rw, rwOps) = Random(file, o, slots, rnd, clock, ct, progress, "Tests.RndWrite", write: true);
             file.Flush();
             var (rr, rrOps) = Random(file, o, slots, rnd, clock, ct, progress, "Tests.RndRead", write: false);
-            return new DiskResult(seqWrite, seqRead, rw, rr, rwOps, rrOps);
+            // Этап 7: 4 КБ с глубиной очереди 32 (как CrystalDiskMark RND4K Q32).
+            var (rw32, rw32Ops) = Batched(file, o, slots, rnd, clock, ct, progress, "Tests.RndWriteQ32", write: true);
+            file.Flush();
+            var (rr32, rr32Ops) = Batched(file, o, slots, rnd, clock, ct, progress, "Tests.RndReadQ32", write: false);
+            return new DiskResult(seqWrite, seqRead, rw, rr, rwOps, rrOps, rw32, rr32, rw32Ops, rr32Ops);
         }
         finally
         {
@@ -126,6 +142,28 @@ public static class DiskBenchmark
             if ((ops & 63) == 0) progress?.Report(new BenchProgress(stage, Math.Min(1, elapsed / o.RndSeconds)));
         } while (elapsed < o.RndSeconds && ops < o.RndMaxOps);
         progress?.Report(new BenchProgress(stage, 1));
+        return (Rate(ops * o.RndBlock, elapsed), ops / Math.Max(elapsed, 1e-9));
+    }
+
+    /// <summary>Глубина очереди теста QD32.</summary>
+    public const int QueueDepth = 32;
+
+    private static (double Rate, double Iops) Batched(IBenchFile file, DiskOptions o, long slots, Random rnd, IClock clock,
+        CancellationToken ct, IProgress<BenchProgress>? progress, string stage, bool write)
+    {
+        var t0 = clock.Seconds;
+        long ops = 0;
+        double elapsed;
+        var batch = new long[QueueDepth * 8];
+        do
+        {
+            ct.ThrowIfCancellationRequested();
+            for (var i = 0; i < batch.Length; i++) batch[i] = rnd.NextInt64(slots) * o.RndBlock;
+            file.RandomBatch(batch, o.RndBlock, write, QueueDepth);
+            ops += batch.Length;
+            elapsed = clock.Seconds - t0;
+            progress?.Report(new BenchProgress(stage, Math.Min(1, elapsed / o.RndSeconds)));
+        } while (elapsed < o.RndSeconds && ops < o.RndMaxOps);
         return (Rate(ops * o.RndBlock, elapsed), ops / Math.Max(elapsed, 1e-9));
     }
 

@@ -14,7 +14,8 @@ public sealed class BenchFileSystem : IBenchFileSystem
 
     public IBenchFile Create(string path, long length)
     {
-        var handle = File.OpenHandle(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
+        // FileShare.ReadWrite - для своих же дескрипторов теста QD32 (чужие процессы файл не знают: имя случайное).
+        var handle = File.OpenHandle(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.ReadWrite,
             NoBuffering | FileOptions.WriteThrough, preallocationSize: length);
         return new UnbufferedFile(handle, path);
     }
@@ -59,6 +60,48 @@ public sealed class BenchFileSystem : IBenchFileSystem
 
         public void Flush() => FlushFileBuffers(handle);
 
+        private List<(SafeFileHandle H, nint Buf)>? _lanes;
+
+        /// <summary>QD32: depth своих дескрипторов и буферов, запросы идут параллельно.</summary>
+        public void RandomBatch(IReadOnlyList<long> offsets, int count, bool write, int depth)
+        {
+            depth = Math.Clamp(depth, 1, 64);
+            count = (count + Align - 1) / Align * Align;
+            if (_lanes is null || _lanes.Count < depth)
+            {
+                CloseLanes();
+                _lanes = new();
+                for (var i = 0; i < depth; i++)
+                {
+                    var h = File.OpenHandle(Path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite, NoBuffering | FileOptions.WriteThrough);
+                    var b = (nint)NativeMemory.AlignedAlloc((nuint)count, Align);
+                    new Random(i).NextBytes(new Span<byte>((void*)b, count));
+                    _lanes.Add((h, b));
+                }
+            }
+            var lanes = _lanes;
+            Parallel.For(0, depth, new ParallelOptions { MaxDegreeOfParallelism = depth }, lane =>
+            {
+                var (h, b) = lanes[lane];
+                for (var i = lane; i < offsets.Count; i += depth)
+                {
+                    if (write) RandomAccess.Write(h, new ReadOnlySpan<byte>((void*)b, count), offsets[i]);
+                    else RandomAccess.Read(h, new Span<byte>((void*)b, count), offsets[i]);
+                }
+            });
+        }
+
+        private void CloseLanes()
+        {
+            if (_lanes is null) return;
+            foreach (var (h, b) in _lanes)
+            {
+                h.Dispose();
+                NativeMemory.AlignedFree((void*)b);
+            }
+            _lanes = null;
+        }
+
         [DllImport("kernel32.dll")]
         private static extern bool FlushFileBuffers(SafeFileHandle h);
 
@@ -71,6 +114,7 @@ public sealed class BenchFileSystem : IBenchFileSystem
 
         public void Dispose()
         {
+            CloseLanes();
             handle.Dispose();
             Free();
         }

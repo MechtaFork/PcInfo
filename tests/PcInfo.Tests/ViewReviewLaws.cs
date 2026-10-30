@@ -44,6 +44,41 @@ public class ViewReviewLaws
         });
     }
 
+    /// <summary>
+    /// Длинные страницы целиком (окно высотой во всю страницу): законы вида проверяют и нижние карточки - тесты
+    /// производительности, «Обзор», датчики. Пять тем, широкое и узкое окно.
+    /// </summary>
+    [Fact]
+    public void Длинные_страницы_целиком_читаемы_в_пяти_темах()
+    {
+        var problems = WpfRunner.Invoke(() =>
+        {
+            var all = new List<string>();
+            var ui = new UiHarness();
+            try
+            {
+                foreach (var theme in PcInfo.Core.Settings.ThemeCatalog.All.Select(t => t.Id))
+                {
+                    ui.Vm.SetTheme(theme);
+                    foreach (var page in new[] { AppPage.Tests, AppPage.Overview, AppPage.Sensors })
+                        foreach (var (w, h) in new[] { (1280.0, 3600.0), (640.0, 5600.0) })
+                        {
+                            var bmp = ui.Render(page, w, h);
+                            all.AddRange(ViewChecks.Problems(ui.Root, bmp, $"{theme}-{page}-{w}-full"));
+                            ViewChecks.Save(bmp, $"Full-{theme}-{page}-{w}");
+                        }
+                }
+            }
+            finally
+            {
+                ui.Close();
+                PcInfo.App.Services.ThemeService.Apply("Glass");
+            }
+            return all;
+        });
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems.Distinct().Take(40)));
+    }
+
     [Fact]
     public void Колесо_у_края_списка_уходит_странице()
     {

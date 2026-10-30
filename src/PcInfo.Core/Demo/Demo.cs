@@ -256,11 +256,11 @@ public sealed class FakeBenchFileSystem : IBenchFileSystem, IClock
     public bool Exists(string path) => _files.Contains(path);
     public long? FreeSpace(string folder) => Free;
 
-    private void Op(int bytes)
+    private void Op(int bytes, int overlap = 1)
     {
         Ops++;
         if (FailAtOp > 0 && Ops == FailAtOp) throw new IOException("сбой устройства (поддельный)");
-        Seconds += OpLatency + bytes / BytesPerSecond;
+        Seconds += OpLatency / overlap + bytes / BytesPerSecond;
     }
 
     private sealed class File(FakeBenchFileSystem fs) : IBenchFile
@@ -269,6 +269,12 @@ public sealed class FakeBenchFileSystem : IBenchFileSystem, IClock
         public void Write(long offset, int count) => fs.Op(count);
         public void Read(long offset, int count) => fs.Op(count);
         public void Flush() { }
+
+        /// <summary>Глубина очереди: задержки запросов перекрываются (до 8 сразу), объём - нет.</summary>
+        public void RandomBatch(IReadOnlyList<long> offsets, int count, bool write, int depth)
+        {
+            foreach (var _ in offsets) fs.Op(count, Math.Clamp(depth, 1, 8));
+        }
         public void Dispose() { }
     }
 }
