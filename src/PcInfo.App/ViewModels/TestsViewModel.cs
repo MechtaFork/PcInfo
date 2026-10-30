@@ -78,6 +78,13 @@ public sealed partial class TestsViewModel : ObservableObject
     /// <summary>Видеокарта: 3D-счёт, вычисления, стресс (этап 8).</summary>
     public GpuViewModel? Gpu { get; set; }
 
+    /// <summary>Полный прогон и история (этап 9).</summary>
+    public FullRunViewModel? FullRun { get; set; }
+    public HistoryViewModel? History { get; set; }
+
+    /// <summary>Куда писать прогоны диска и памяти (история и сравнение).</summary>
+    public BenchHistory? BenchHistory { get; set; }
+
     public DiskResult? LastDisk { get; private set; }
     public MemResult? LastMem { get; private set; }
 
@@ -104,6 +111,11 @@ public sealed partial class TestsViewModel : ObservableObject
                 new DiskOptions((long)mb << 20, RndSeconds: _services.DiskRandomSeconds), progress, token, _services.BenchClock), token);
             LastDisk = result;
             DiskRows = DiskResultRows(result, lang);
+            BenchHistory?.Add(new BenchRecord("disk", _services.WallClock(), new Dictionary<string, double>
+            {
+                ["disk.seq.read"] = result.SeqRead, ["disk.seq.write"] = result.SeqWrite, ["disk.rnd.read"] = result.RndRead,
+                ["disk.rnd.write"] = result.RndWrite, ["disk.rnd.q32.read"] = result.RndReadQ32, ["disk.rnd.q32.write"] = result.RndWriteQ32,
+            }.Where(kv => kv.Value > 0).ToDictionary(kv => kv.Key, kv => kv.Value), Note: Units.Bytes((long)mb << 20, Lang.En)));
             DiskStatus = Strings.T("Tests.Done", lang);
         }
         catch (OperationCanceledException) { DiskStatus = Strings.T("Tests.Cancelled", lang); }
@@ -150,6 +162,10 @@ public sealed partial class TestsViewModel : ObservableObject
                 latencySteps: _services.MemorySecondsPerTest < 0.1 ? 50_000 : 2_000_000, freeBytes: free), token);
             LastMem = r;
             MemRows = MemResultRows(r, lang);
+            BenchHistory?.Add(new BenchRecord("mem.bench", _services.WallClock(), new Dictionary<string, double>
+            {
+                ["mem.read"] = r.ReadBps, ["mem.write"] = r.WriteBps, ["mem.copy"] = r.CopyBps, ["mem.latency"] = r.LatencyNs, ["mem.errors"] = r.Errors,
+            }));
             MemFailed = r.Errors > 0;
             MemStatus = Strings.T("Tests.Done", lang);
         }

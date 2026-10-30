@@ -1,0 +1,15 @@
+<UserControl x:Class="PcInfo.App.Views.FullRunCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:PcInfo.App.Services">
+    <!-- Итог полного прогона: в карточке страницы «Тесты» и картинкой PNG (тот же элемент). -->
+    <StackPanel>
+        <TextBlock Style="{StaticResource SectionTitle}" FontSize="22" Text="{Binding TotalText}"
+                   Visibility="{Binding TotalText, Converter={StaticResource NullToCollapsed}}"/>
+        <ItemsControl Margin="0,6,0,0" ItemsSource="{Binding PartRows}" ItemTemplate="{StaticResource InfoRowTemplate}"
+                      Focusable="False" Grid.IsSharedSizeScope="True"/>
+        <TextBlock Style="{StaticResource NoteText}" Margin="0,6,0,0" TextWrapping="Wrap"
+                   Text="{Binding [Full.ScoreNote], Source={x:Static s:Loc.Instance}}"
+                   Visibility="{Binding TotalText, Converter={StaticResource NullToCollapsed}}"/>
+    </StackPanel>
+</UserControl>

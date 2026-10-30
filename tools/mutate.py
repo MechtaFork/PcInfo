@@ -120,6 +120,13 @@ MUTANTS = [
     ("src/PcInfo.App/ViewModels/GpuViewModel.cs", "var real = list.Where(a => !a.IsSoftware).ToList();", "var real = list.ToList();", "GpuVmLaws", "WARP в списке видеокарт"),
     ("src/PcInfo.App/ViewModels/GpuViewModel.cs", "new InfoRow(\"FP64\", r.Fp64Gflops is { } d ? G(d) : Strings.T(\"Gpu.NoFp64\", lang)),", "new InfoRow(\"FP64\", G(r.Fp64Gflops ?? 0)),", "GpuVmLaws", "FP64 «0» вместо «не поддерживается»"),
     ("src/PcInfo.App/ViewModels/GpuViewModel.cs", "ThrottleAnalyzer.Analyze(_clock.Points, _temp.Points, _power.Points, limit)", "ThrottleAnalyzer.Analyze(_temp.Points, _temp.Points, _power.Points, limit)", "GpuVmLaws", "троттлинг видеокарты не по частоте"),
+    # Этап 9
+    (CORE + "Bench/FullRun.cs", "public double Total => (Cpu ?? 0) + (Memory ?? 0) + (Disk ?? 0) + (Gpu ?? 0);", "public double Total => (Cpu ?? 0) + (Memory ?? 0) + (Disk ?? 0);", "Stage9Laws", "общий балл без видеокарты"),
+    (CORE + "Bench/FullRun.cs", "(higherIsBetter ? v / reference : reference / v)", "(v / reference)", "Stage9Laws", "задержка памяти «больше - лучше»"),
+    (CORE + "Bench/FullRun.cs", "        return Privacy.Redact(sb.ToString(), secrets);", "        return sb.ToString();", "Stage9Laws", "отчёт тестов без вычистки"),
+    (CORE + "Bench/FullRun.cs", "string E(string? s) => WebUtility.HtmlEncode(s ?? \"\");", "string E(string? s) => s ?? \"\";", "Stage9Laws", "HTML без экранирования"),
+    ("src/PcInfo.App/ViewModels/FullRunViewModel.cs", "if (chosen.Count > 2) chosen.Where(r => r != row).OrderBy(r => r.Record.When).First().IsSelected = false;", "", "Stage9Laws", "выбрано больше двух"),
+    ("src/PcInfo.App/ViewModels/FullRunViewModel.cs", "if (chosen[0].TestId != chosen[1].TestId)", "if (false)", "Stage9Laws", "сравнение разных тестов"),
 ]
 
 

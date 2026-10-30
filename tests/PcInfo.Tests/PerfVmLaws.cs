@@ -12,7 +12,7 @@ namespace PcInfo.Tests;
 [Collection("memory")]
 public class PerfVmLaws
 {
-    private static PerfViewModel NewVm(long? free = 64L << 30, BenchHistory? history = null)
+    private static PerfViewModel NewVm(long? free = 3L << 30, BenchHistory? history = null) // 3 ГБ: даже без предела проверка не больше 1,5 ГБ
     {
         var services = UiHarness.Services(Fixtures.Sources("pc-home.json")) with { FreeMemory = () => free };
         var snap = HardwareCollector.Collect(Fixtures.Sources("pc-home.json"));

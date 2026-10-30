@@ -4,6 +4,7 @@
              xmlns:c="clr-namespace:PcInfo.App.Controls"
              xmlns:s="clr-namespace:PcInfo.App.Services"
              xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+             xmlns:v="clr-namespace:PcInfo.App.Views"
              x:Name="Root">
     <UserControl.Resources>
         <DataTemplate x:Key="ResultRows">
@@ -25,6 +26,35 @@
                                 Content="{Binding [Tests.Cancel], Source={x:Static s:Loc.Instance}}"/>
                     </Grid>
                     <ProgressBar Margin="0,10,0,0" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Этап 9: полный прогон -->
+            <Border x:Name="FullCard" Style="{StaticResource Card}" DataContext="{Binding FullRun}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Full.Title], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [Full.Note], Source={x:Static s:Loc.Instance}}"/>
+                    <WrapPanel>
+                        <Button Style="{StaticResource AccentButton}" Margin="0,0,8,8" Command="{Binding RunCommand}"
+                                IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}"
+                                Content="{Binding [Full.Run], Source={x:Static s:Loc.Instance}}"/>
+                        <Button Style="{StaticResource PillButton}" Margin="0,0,8,8" Command="{Binding CancelCommand}"
+                                Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
+                                Content="{Binding [Tests.Cancel], Source={x:Static s:Loc.Instance}}"/>
+                        <Button Style="{StaticResource PillButton}" Margin="0,0,8,8" Click="OnSaveHtml"
+                                Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"
+                                Content="{Binding [Full.SaveHtml], Source={x:Static s:Loc.Instance}}"/>
+                        <Button Style="{StaticResource PillButton}" Margin="0,0,8,8" Click="OnSavePng"
+                                Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"
+                                Content="{Binding [Full.SavePng], Source={x:Static s:Loc.Instance}}"/>
+                    </WrapPanel>
+                    <StackPanel Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Style="{StaticResource Value}" Text="{Binding StageText}"/>
+                        <ProgressBar Margin="0,6,0,0" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}"/>
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Value}" Margin="0,6,0,0" Text="{Binding Status}"
+                               Visibility="{Binding Status, Converter={StaticResource NullToCollapsed}}"/>
+                    <v:FullRunCard Margin="0,6,0,0"/>
                 </StackPanel>
             </Border>
 
@@ -304,6 +334,59 @@
                     <TextBlock Style="{StaticResource Value}" Margin="0,10,0,0" Text="{Binding MemStatus}"
                                Visibility="{Binding MemStatus, Converter={StaticResource NullToCollapsed}}"/>
                     <ContentControl Margin="0,6,0,0" Content="{Binding MemRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
+                </StackPanel>
+            </Border>
+            <!-- Этап 9: история прогонов и сравнение любых двух -->
+            <Border x:Name="HistoryCard" Style="{StaticResource Card}" DataContext="{Binding History}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Hist.Title], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [Hist.Note], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource Label}" Text="{Binding [Hist.Empty], Source={x:Static s:Loc.Instance}}"
+                               Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>
+                    <ListBox ItemsSource="{Binding Rows}" Background="Transparent" BorderThickness="0" Padding="0" MaxHeight="360"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True"
+                             VirtualizingPanel.IsVirtualizing="True" c:ScrollChain.IsEnabled="True" Focusable="False"
+                             Visibility="{Binding IsEmpty, Converter={StaticResource BoolToCollapsedInverse}}">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Focusable" Value="False"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Button Command="{Binding DataContext.ToggleCommand, ElementName=HistoryCard}" CommandParameter="{Binding}"
+                                        Cursor="Hand" FocusVisualStyle="{x:Null}" Margin="0,1">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="B" Background="Transparent" CornerRadius="6" Padding="6,4" BorderThickness="1" BorderBrush="Transparent">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="B" Property="Background" Value="{DynamicResource GlassBgHover}"/>
+                                                </Trigger>
+                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                    <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                                </DataTrigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Value}" Text="{Binding Title}" TextWrapping="Wrap"/>
+                                        <TextBlock Style="{StaticResource Label}" FontSize="13" Text="{Binding Summary}"/>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding CompareNote}"
+                               Visibility="{Binding CompareNote, Converter={StaticResource NullToCollapsed}}"/>
+                    <ContentControl Margin="0,6,0,0" Content="{Binding CompareRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
                 </StackPanel>
             </Border>
         </StackPanel>

@@ -34,6 +34,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Gpu = new GpuViewModel(services, Sensors, BenchHistory);
         Gpu.LoadAdapters();
         Tests.Gpu = Gpu;
+        Tests.BenchHistory = BenchHistory;
+        FullRun = new FullRunViewModel(this);
+        History = new HistoryViewModel(BenchHistory);
+        History.Refresh();
+        Tests.FullRun = FullRun;
+        Tests.History = History;
         try { _isAdmin = services.IsAdmin(); }
         catch { _isAdmin = false; }
         Hardware.Loaded += _ => RebuildReport();
@@ -49,6 +55,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public StressViewModel Stress { get; }
     public PerfViewModel Perf { get; }
     public GpuViewModel Gpu { get; }
+    public FullRunViewModel FullRun { get; }
+    public HistoryViewModel History { get; }
     public PcInfo.Core.Bench.BenchHistory BenchHistory { get; }
     public AppSettings Settings => _settings;
 
@@ -81,6 +89,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         if (value == AppPage.Ports && !Ports.Loaded) _ = Ports.RefreshAsync();
         if (value == AppPage.Report) RebuildReport();
+        if (value == AppPage.Tests) History.Refresh();
     }
 
     [RelayCommand]
