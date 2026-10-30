@@ -43,6 +43,9 @@
                                 IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}"
                                 Content="{Binding [Tests.Choose], Source={x:Static s:Loc.Instance}}"/>
                     </Grid>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,-4,0,10" TextWrapping="Wrap"
+                               Text="{Binding [Tests.Disk.SystemDrive], Source={x:Static s:Loc.Instance}}"
+                               Visibility="{Binding OnSystemDrive, Converter={StaticResource BoolToVis}}"/>
                     <TextBlock Style="{StaticResource Label}" Text="{Binding [Tests.FileSize], Source={x:Static s:Loc.Instance}}" Margin="0,0,0,4"/>
                     <ItemsControl ItemsSource="{Binding DiskSizes}" Focusable="False" IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}">
                         <ItemsControl.ItemsPanel>

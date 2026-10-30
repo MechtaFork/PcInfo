@@ -162,6 +162,92 @@ public static class DiskBenchmark
 
 public sealed record MemResult(double CopyBps, double ReadBps, double WriteBps, double LatencyNs, long CheckedBytes, long Errors);
 
+/// <summary>Свободной памяти мало для выбранного размера (нужно размер + запас <see cref="MemoryPlan.Reserve"/>).</summary>
+public sealed class NotEnoughMemoryException(long need, long free) : Exception($"need {need}, free {free}")
+{
+    public long Need { get; } = need;
+    public long Free { get; } = free;
+}
+
+/// <summary>
+/// Сколько памяти берёт тест: ВСЕГО не больше выбранного размера (ревью 30.10, Б4: «2 ГБ» брали 3,5 ГБ).
+/// Буфер задержки - четверть, но не больше 64 МБ (L3 у настольных процессоров до 32-96 МБ), остальное - основной
+/// буфер; копирование идёт внутри него (первая половина во вторую), отдельного массива нет.
+/// </summary>
+public readonly record struct MemoryPlan(long MainLongs, int LatencyInts)
+{
+    /// <summary>Сколько оставить системе свободным сверх теста.</summary>
+    public const long Reserve = 1L << 30;
+
+    /// <summary>Служебные выделения сверх буферов (замыкания, прогресс) - для закона «не больше заявленного».</summary>
+    public const long Margin = 4L << 20;
+
+    public long TotalBytes => MainLongs * sizeof(long) + (long)LatencyInts * sizeof(int);
+
+    public static MemoryPlan For(long bytes)
+    {
+        bytes = Math.Max(bytes, 1L << 20);
+        var latency = Math.Min(bytes / 4, 64L << 20);
+        var ints = (int)Math.Max(16, latency / sizeof(int));
+        var main = (bytes - (long)ints * sizeof(int)) / sizeof(long);
+        main -= main % 2; // ровно пополам для копирования
+        return new MemoryPlan(main, ints);
+    }
+}
+
+/// <summary>
+/// Буфер теста вне кучи .NET: сборщик мусора держал освобождённые сегменты у процесса (после трёх прогонов -
+/// 1,16 ГБ, ревью 30.10, Б4), а такой буфер отдаётся системе сразу при Dispose. Счётчики живых и наибольших
+/// байт - для закона «тест не берёт больше заявленного».
+/// </summary>
+public sealed unsafe class NativeBuffer<T> : IDisposable where T : unmanaged
+{
+    private void* _p;
+
+    public NativeBuffer(long count)
+    {
+        if (count <= 0 || count > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(count));
+        Length = (int)count;
+        Bytes = count * sizeof(T);
+        _p = System.Runtime.InteropServices.NativeMemory.Alloc((nuint)Bytes);
+        BenchMemory.Add(Bytes);
+    }
+
+    public int Length { get; }
+    public long Bytes { get; }
+
+    public Span<T> Span => _p is null ? throw new ObjectDisposedException(nameof(NativeBuffer<T>)) : new Span<T>(_p, Length);
+
+    public void Dispose()
+    {
+        if (_p is null) return;
+        System.Runtime.InteropServices.NativeMemory.Free(_p);
+        _p = null;
+        BenchMemory.Add(-Bytes);
+    }
+}
+
+/// <summary>Счёт байт во всех буферах тестов: сейчас и наибольшее.</summary>
+public static class BenchMemory
+{
+    private static long _live, _peak;
+
+    /// <summary>Сейчас занято всеми буферами тестов, байт.</summary>
+    public static long LiveBytes => Interlocked.Read(ref _live);
+
+    /// <summary>Наибольшее занятое с последнего <see cref="ResetPeak"/>.</summary>
+    public static long PeakBytes => Interlocked.Read(ref _peak);
+
+    public static void ResetPeak() => Interlocked.Exchange(ref _peak, Interlocked.Read(ref _live));
+
+    internal static void Add(long bytes)
+    {
+        var live = Interlocked.Add(ref _live, bytes);
+        long peak;
+        while (live > (peak = Interlocked.Read(ref _peak)) && Interlocked.CompareExchange(ref _peak, live, peak) != peak) { }
+    }
+}
+
 /// <summary>
 /// Тест памяти: скорость чтения, записи и копирования своего буфера, задержка
 /// случайного доступа (переход по цепочке индексов) и проверка буфера двумя узорами.
@@ -169,48 +255,53 @@ public sealed record MemResult(double CopyBps, double ReadBps, double WriteBps, 
 /// </summary>
 public static class MemoryBenchmark
 {
-    public static MemResult Run(int sizeMb, IProgress<BenchProgress>? progress, CancellationToken ct, IClock? clock = null, double secondsPerTest = 0.4)
+    public static MemResult Run(int sizeMb, IProgress<BenchProgress>? progress, CancellationToken ct, IClock? clock = null,
+        double secondsPerTest = 0.4, int latencySteps = 2_000_000, long? freeBytes = null)
     {
         if (sizeMb < 1) throw new ArgumentOutOfRangeException(nameof(sizeMb));
+        var bytes = (long)sizeMb << 20;
+        if (freeBytes is { } free && free < bytes + MemoryPlan.Reserve) throw new NotEnoughMemoryException(bytes + MemoryPlan.Reserve, free);
         clock ??= new StopwatchClock();
-        var count = (long)sizeMb * 1024 * 1024 / sizeof(long);
-        var a = GC.AllocateUninitializedArray<long>((int)count);
-        var b = GC.AllocateUninitializedArray<long>((int)(count / 2));
+        var plan = MemoryPlan.For(bytes);
+        var main = new NativeBuffer<long>(plan.MainLongs);
+        var cycle = new NativeBuffer<int>(plan.LatencyInts);
         try
         {
+            var buf = main;
+            var half = buf.Length / 2;
             progress?.Report(new BenchProgress("Tests.Mem.Write", 0));
-            var write = Measure(clock, secondsPerTest, ct, () => a.AsSpan().Fill(0x5A5A5A5A5A5A5A5A), a.LongLength * 8);
+            var write = Measure(clock, secondsPerTest, ct, () => buf.Span.Fill(0x5A5A5A5A5A5A5A5A), buf.Bytes);
             progress?.Report(new BenchProgress("Tests.Mem.Read", 0.2));
             long sink = 0;
-            var read = Measure(clock, secondsPerTest, ct, () => sink ^= Sum(a), a.LongLength * 8);
+            var read = Measure(clock, secondsPerTest, ct, () => sink ^= Sum(buf.Span), buf.Bytes);
             progress?.Report(new BenchProgress("Tests.Mem.Copy", 0.4));
-            var copy = Measure(clock, secondsPerTest, ct, () => a.AsSpan(0, b.Length).CopyTo(b), b.LongLength * 8 * 2);
+            // Скорость копирования - по скопированному объёму, как у AIDA64 (ревью 30.10, В7).
+            var copy = Measure(clock, secondsPerTest, ct, () => buf.Span[..half].CopyTo(buf.Span[half..]), (long)half * 8);
             progress?.Report(new BenchProgress("Tests.Mem.Latency", 0.6));
-            var latency = Latency(Math.Min(sizeMb, 256), clock, ct);
+            var latency = Latency(cycle.Span, clock, ct, latencySteps);
             progress?.Report(new BenchProgress("Tests.Mem.Check", 0.8));
             long errors = 0;
             foreach (var invert in new[] { false, true })
             {
                 ct.ThrowIfCancellationRequested();
-                Fill(a, 0x9E3779B97F4A7C15UL, invert);
-                errors += Verify(a, 0x9E3779B97F4A7C15UL, invert);
+                Fill(buf.Span, 0x9E3779B97F4A7C15UL, invert);
+                errors += Verify(buf.Span, 0x9E3779B97F4A7C15UL, invert);
             }
             progress?.Report(new BenchProgress("Tests.Mem.Check", 1));
             GC.KeepAlive(sink);
-            return new MemResult(copy, read, write, latency, a.LongLength * 8 * 2, errors);
+            return new MemResult(copy, read, write, latency, buf.Bytes, errors);
         }
         finally
         {
-            a = null!;
-            b = null!;
-            GC.Collect(2, GCCollectionMode.Forced, blocking: false);
+            main.Dispose(); // буферы вне кучи .NET - отдаются системе сразу
+            cycle.Dispose();
         }
     }
 
-    private static long Sum(long[] a)
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    private static long Sum(Span<long> span)
     {
         long s = 0;
-        var span = a.AsSpan();
         for (var i = 0; i < span.Length; i++) s += span[i];
         return s;
     }
@@ -241,25 +332,31 @@ public static class MemoryBenchmark
         return invert ? (long)~x : (long)x;
     }
 
-    public static void Fill(long[] a, ulong seed, bool invert)
+    public static void Fill(long[] a, ulong seed, bool invert) => Fill(a.AsSpan(), seed, invert);
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    public static void Fill(Span<long> a, ulong seed, bool invert)
     {
-        for (long i = 0; i < a.LongLength; i++) a[i] = Pattern(seed, i, invert);
+        for (var i = 0; i < a.Length; i++) a[i] = Pattern(seed, i, invert);
     }
 
     /// <summary>Число ячеек, где не тот узор.</summary>
-    public static long Verify(long[] a, ulong seed, bool invert)
+    public static long Verify(long[] a, ulong seed, bool invert) => Verify(a.AsSpan(), seed, invert);
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    public static long Verify(Span<long> a, ulong seed, bool invert)
     {
         long errors = 0;
-        for (long i = 0; i < a.LongLength; i++)
+        for (var i = 0; i < a.Length; i++)
             if (a[i] != Pattern(seed, i, invert)) errors++;
         return errors;
     }
 
-    /// <summary>Задержка: шаги по случайному циклу через весь буфер, нс на шаг.</summary>
-    public static double Latency(int sizeMb, IClock clock, CancellationToken ct, int steps = 2_000_000)
+    /// <summary>Задержка: шаги по случайному циклу из <paramref name="cells"/> ячеек, нс на шаг.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    public static double Latency(Span<int> next, IClock clock, CancellationToken ct, int steps = 2_000_000)
     {
-        var n = Math.Max(16, sizeMb * 1024 * 1024 / sizeof(int));
-        var next = Cycle(n, new Random(7));
+        Cycle(next, new Random(7));
         var p = 0;
         for (var i = 0; i < 100_000; i++) p = next[p]; // прогрев
         var t0 = clock.Seconds;
@@ -276,15 +373,19 @@ public static class MemoryBenchmark
     /// <summary>Случайный цикл, проходящий через все n ячеек ровно один раз (алгоритм Саттоло).</summary>
     public static int[] Cycle(int n, Random rnd)
     {
-        var order = new int[n];
-        for (var i = 0; i < n; i++) order[i] = i;
-        for (var i = n - 1; i > 0; i--)
+        var next = new int[n];
+        Cycle(next, rnd);
+        return next;
+    }
+
+    /// <summary>Алгоритм Саттоло прямо на массиве переходов: один массив, а не два (ревью 30.10, Б4).</summary>
+    public static void Cycle(Span<int> next, Random rnd)
+    {
+        for (var i = 0; i < next.Length; i++) next[i] = i;
+        for (var i = next.Length - 1; i > 0; i--)
         {
             var j = rnd.Next(i);
-            (order[i], order[j]) = (order[j], order[i]);
+            (next[i], next[j]) = (next[j], next[i]);
         }
-        var next = new int[n];
-        for (var i = 0; i < n; i++) next[order[i]] = order[(i + 1) % n];
-        return next;
     }
 }

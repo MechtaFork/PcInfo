@@ -129,7 +129,7 @@ public class MemoryBenchLaws
     {
         var res = MemoryBenchmark.Run(8, null, CancellationToken.None, secondsPerTest: 0.02);
         Assert.Equal(0, res.Errors);
-        Assert.Equal(16L << 20, res.CheckedBytes);
+        Assert.Equal(MemoryPlan.For(8L << 20).MainLongs * 8, res.CheckedBytes); // буфер, а не буфер × 2 прохода (ревью 30.10, Б4)
         Assert.All(new[] { res.CopyBps, res.ReadBps, res.WriteBps, res.LatencyNs }, v => Assert.True(double.IsFinite(v) && v > 0));
         Assert.InRange(res.ReadBps, 100e6, 2e12);
         Assert.InRange(res.LatencyNs, 0.05, 10_000);

@@ -44,7 +44,22 @@ public sealed partial class TestsViewModel : ObservableObject
     public IReadOnlyList<SizeOption> DiskSizes { get; }
     public IReadOnlyList<SizeOption> MemOptions { get; }
 
-    [ObservableProperty] private string _folder;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(OnSystemDrive))] private string _folder;
+
+    /// <summary>Папка теста - на системном диске: тест пишет туда гигабайты (ревью 30.10, В8) - предупреждаем.</summary>
+    public bool OnSystemDrive => IsSystemDrive(Folder, _services.SystemFolder);
+
+    public static bool IsSystemDrive(string? folder, string? systemFolder)
+    {
+        static string? Root(string? p)
+        {
+            if (string.IsNullOrWhiteSpace(p)) return null;
+            try { return System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(p.Trim()))?.TrimEnd('\\', '/').ToUpperInvariant(); }
+            catch { return null; }
+        }
+        var a = Root(folder);
+        return a is { Length: > 0 } && a == Root(systemFolder);
+    }
     [ObservableProperty] private bool _isRunning;
     [ObservableProperty] private double _progress;
     [ObservableProperty] private string _stageText = "";
@@ -76,7 +91,8 @@ public sealed partial class TestsViewModel : ObservableObject
         try
         {
             var token = _cts.Token;
-            var result = await Task.Run(() => DiskBenchmark.Run(_services.BenchFs, folder, new DiskOptions((long)mb << 20), progress, token), token);
+            var result = await Task.Run(() => DiskBenchmark.Run(_services.BenchFs, folder,
+                new DiskOptions((long)mb << 20, RndSeconds: _services.DiskRandomSeconds), progress, token, _services.BenchClock), token);
             LastDisk = result;
             DiskRows = DiskResultRows(result, lang);
             DiskStatus = Strings.T("Tests.Done", lang);
@@ -114,13 +130,18 @@ public sealed partial class TestsViewModel : ObservableObject
         try
         {
             var token = _cts.Token;
-            var r = await Task.Run(() => MemoryBenchmark.Run(mb, progress, token), token);
+            long? free;
+            try { free = _services.FreeMemory(); }
+            catch { free = null; }
+            var r = await Task.Run(() => MemoryBenchmark.Run(mb, progress, token, secondsPerTest: _services.MemorySecondsPerTest,
+                latencySteps: _services.MemorySecondsPerTest < 0.1 ? 50_000 : 2_000_000, freeBytes: free), token);
             LastMem = r;
             MemRows = MemResultRows(r, lang);
             MemFailed = r.Errors > 0;
             MemStatus = Strings.T("Tests.Done", lang);
         }
         catch (OperationCanceledException) { MemStatus = Strings.T("Tests.Cancelled", lang); }
+        catch (NotEnoughMemoryException e) { MemStatus = Strings.F("Tests.Mem.NoMemory", lang, Units.Bytes(e.Need, lang), Units.Bytes(e.Free, lang)); }
         catch (OutOfMemoryException) { MemStatus = Strings.F("Tests.Failed", lang, "OutOfMemory"); }
         catch (Exception e) { MemStatus = Strings.F("Tests.Failed", lang, e.Message); }
         finally

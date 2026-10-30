@@ -61,3 +61,24 @@ public class HardwareReviewLaws
         }
     }
 }
+
+/// <summary>Частота процессора у Windows (PDH) - на настоящем ПК, без прав.</summary>
+public class WindowsCpuClockLaws
+{
+    [Fact]
+    public void Счётчик_Windows_даёт_правдоподобную_частоту_и_закрывается()
+    {
+        for (var i = 0; i < 20; i++)
+        {
+            using var c = new PcInfo.Platform.WindowsCpuClock();
+            double? v = null;
+            for (var k = 0; k < 3 && v is null; k++)
+            {
+                Thread.Sleep(120);
+                v = c.ReadMhz();
+            }
+            Assert.True(v is null or (> 100 and < 10000), $"{v}");
+            if (i == 0) Assert.NotNull(v); // на Windows 10/11 счётчик есть всегда
+        }
+    }
+}

@@ -22,6 +22,6 @@ public static class RealServices
             new UsbSource(),
             new BenchFileSystem(),
             Admin,
-            exePath);
+            exePath) { FreeMemory = MemoryStatus.FreeBytes };
     }
 }

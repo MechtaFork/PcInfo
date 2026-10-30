@@ -27,4 +27,19 @@ public sealed record AppServices(
 
     /// <summary>Запускать ли опрос датчиков таймером (в снимках окна - нет, кадр задаётся руками).</summary>
     public bool LiveSensors { get; init; } = true;
+
+    /// <summary>Свободная память системы, байт (тест памяти не начинается, если её мало); не узнать - null.</summary>
+    public Func<long?> FreeMemory { get; init; } = () => null;
+
+    /// <summary>Часы тестов производительности (в законах - поддельные, у поддельного диска свои).</summary>
+    public PcInfo.Core.Bench.IClock? BenchClock { get; init; }
+
+    /// <summary>Сколько секунд длится каждый случайный замер диска (в законах - доли секунды).</summary>
+    public double DiskRandomSeconds { get; init; } = 3;
+
+    /// <summary>Сколько секунд мерить каждую скорость памяти (в законах - доли секунды).</summary>
+    public double MemorySecondsPerTest { get; init; } = 0.4;
+
+    /// <summary>Папка Windows (по ней узнаётся системный диск для предупреждения теста диска).</summary>
+    public string SystemFolder { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
 }
