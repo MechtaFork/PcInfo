@@ -98,7 +98,7 @@ public static class Strings
 
         // Датчики
         ["Sensors.Title"] = ("Температуры и нагрузка", "Temperatures and load"),
-        ["Sensors.Window"] = ("последние 5 минут", "last 5 minutes"),
+        ["Sensors.Window"] = ("последние 5 минут · щёлкните по графику - время и значение точки", "last 5 minutes · click the chart for the time and value of a point"),
         ["Sensors.None"] = ("Датчики пока не прочитаны", "No sensor readings yet"),
         ["Sensors.Unavailable"] = ("Библиотека датчиков не запустилась: {0}", "The sensor library did not start: {0}"),
         ["Sensors.NoAdmin"] = ("Без прав администратора видно: нагрузку процессора и видеокарты, среднюю частоту процессора (по данным Windows), частоты, температуру и мощность видеокарты. Температуры, мощность и частоты ядер процессора, датчики платы и вентиляторы - только от администратора.", "Without administrator rights you see: CPU and GPU load, the average CPU clock (from Windows), GPU clocks, temperature and power. CPU temperatures, power and per-core clocks, motherboard sensors and fans need administrator rights."),
@@ -115,6 +115,8 @@ public static class Strings
         ["Sensors.Threshold.Board"] = ("Плата", "Motherboard"),
         ["Sensors.Apply"] = ("Применить", "Apply"),
         ["Sensors.Pause"] = ("Пауза", "Pause"),
+        ["Sensors.Top"] = ("Наверх", "To top"),
+        ["Sensors.Top.Hint"] = ("К графику и началу списка", "Back to the chart and the top of the list"),
         ["Sensors.Resume"] = ("Продолжить", "Resume"),
         ["Device.Cpu"] = ("Процессор", "Processor"),
         ["Device.Gpu"] = ("Видеокарта", "Graphics card"),

@@ -25,22 +25,15 @@ public static class SensorFrame
     public static IReadOnlyList<SensorReading> Normalize(IEnumerable<SensorReading?> raw, bool isAdmin, double? windowsCpuMhz = null)
     {
         var list = new List<SensorReading>();
-        var ids = new Dictionary<string, int>(StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var r in raw)
         {
             if (r is null || string.IsNullOrEmpty(r.Id) || SensorRules.IsThreshold(r.Name)) continue;
             var v = IsNoData(r.Kind, r.Value, isAdmin) ? null : r.Value;
-            var n = ids.GetValueOrDefault(r.Id) + 1;
-            ids[r.Id] = n;
-            list.Add(r with { Value = v, Id = n == 1 ? r.Id : r.Id + "~" + n });
-        }
-        // Коды с хвостом могли совпасть с настоящими кодами («x~2» уже был) - добиваем до уникальности.
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        for (var i = 0; i < list.Count; i++)
-        {
-            var id = list[i].Id;
-            for (var k = 2; !seen.Add(id); k++) id = list[i].Id + "~" + k;
-            if (!ReferenceEquals(id, list[i].Id)) list[i] = list[i] with { Id = id };
+            // Повтор кода - хвост «~2», «~3» по порядку (порядок у библиотеки постоянный - коды от кадра к кадру те же).
+            var id = r.Id;
+            for (var k = 2; !seen.Add(id); k++) id = r.Id + "~" + k;
+            list.Add(r with { Value = v, Id = id });
         }
 
         // Одинаковые имена у одного устройства и типа - с номером по порядку.

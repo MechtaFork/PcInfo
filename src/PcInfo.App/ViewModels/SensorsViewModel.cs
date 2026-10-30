@@ -89,6 +89,10 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _selectedTitle = "";
     [ObservableProperty] private string _selectedUnit = "";
     [ObservableProperty] private double _now;
+    [ObservableProperty] private DateTime _wallNow = DateTime.MinValue;
+
+    /// <summary>Выбранная щелчком точка большого графика (время на оси; NaN - нет).</summary>
+    [ObservableProperty] private double _pickT = double.NaN;
     [ObservableProperty] private string _cpuLimit;
     [ObservableProperty] private string _gpuLimit;
     [ObservableProperty] private string _storageLimit;
@@ -145,6 +149,9 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
     {
         History.Add(t, readings);
         Now = History.Now;
+        try { WallNow = _services.WallClock(); }
+        catch { WallNow = DateTime.Now; }
+        if (double.IsFinite(PickT) && PickT < Now - History.Window) PickT = double.NaN; // точка ушла за край
         foreach (var a in Monitor.Check(readings))
         {
             AlertCount++;
@@ -227,6 +234,7 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
 
     private void Choose(SensorRowVm? row)
     {
+        PickT = double.NaN;
         if (Selected is not null) Selected.IsSelected = false;
         Selected = row;
         if (row is null)

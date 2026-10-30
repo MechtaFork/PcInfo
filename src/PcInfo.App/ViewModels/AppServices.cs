@@ -25,6 +25,9 @@ public sealed record AppServices(
     /// <summary>Часы для датчиков (в тестах - ускоренные).</summary>
     public Func<double> Clock { get; init; } = () => Environment.TickCount64 / 1000.0;
 
+    /// <summary>Часы на стене (время выбранной точки графика); в законах и кадрах - постоянные.</summary>
+    public Func<DateTime> WallClock { get; init; } = () => DateTime.Now;
+
     /// <summary>Запускать ли опрос датчиков таймером (в снимках окна - нет, кадр задаётся руками).</summary>
     public bool LiveSensors { get; init; } = true;
 

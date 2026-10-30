@@ -34,10 +34,11 @@ internal sealed class UiHarness
             new FakeBenchFileSystem(), () => false, "PcInfo.exe") { LiveSensors = false };
 
     /// <summary>Собрать окно и наполнить все страницы (вызывать на WPF-потоке).</summary>
-    public UiHarness(HardwareSources? hw = null, AppSettings? settings = null)
+    public UiHarness(HardwareSources? hw = null, AppSettings? settings = null, Func<DateTime>? wallClock = null)
     {
         hw ??= Fixtures.Sources("pc-home.json");
-        Vm = new MainViewModel(Services(hw), settings ?? AppSettings.Default with { Language = PcInfo.App.Services.Loc.Instance.Lang })
+        var services = Services(hw) with { WallClock = wallClock ?? (() => new DateTime(2026, 10, 25, 14, 5, 0)) };
+        Vm = new MainViewModel(services, settings ?? AppSettings.Default with { Language = PcInfo.App.Services.Loc.Instance.Lang })
             { ReportDate = new DateTime(2026, 10, 25) };
         Window = new MainWindow(Vm, persistPlacement: false);
         // Окно не показывается никогда: раскладывается и рисуется его содержимое. Корень

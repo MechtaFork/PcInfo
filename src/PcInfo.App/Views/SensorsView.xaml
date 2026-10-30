@@ -11,7 +11,9 @@
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
         </Style>
     </UserControl.Resources>
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+    <Grid>
+    <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
+                  ScrollChanged="OnScrollChanged">
         <StackPanel Margin="0,0,8,12">
             <!-- Что видно без прав и без драйвера -->
             <Border Style="{StaticResource Card}" Visibility="{Binding StatusText, Converter={StaticResource NullToCollapsed}}">
@@ -57,7 +59,9 @@
                             </Grid>
                         </Button>
                     </Grid>
-                    <c:LiveChart Height="190" Margin="0,10,0,0" ShowLabels="True" Points="{Binding SelectedPoints}" Now="{Binding Now}"
+                    <c:LiveChart x:Name="BigChart" Height="190" Margin="0,10,0,0" ShowLabels="True" Points="{Binding SelectedPoints}" Now="{Binding Now}"
+                                 Pickable="True" PickT="{Binding PickT, Mode=TwoWay}" WallNow="{Binding WallNow}" Kind="{Binding Selected.Reading.Kind}"
+                                 PickBackground="{DynamicResource CardBg}" Cursor="Cross"
                                  Unit="{Binding SelectedUnit}" Stroke="{DynamicResource Accent}" GridBrush="{DynamicResource GlassBorder}"
                                  LabelBrush="{DynamicResource TextDim}"/>
                     <TextBlock Style="{StaticResource NoteText}" Margin="0,8,0,0" Text="{Binding [Sensors.None], Source={x:Static s:Loc.Instance}}"
@@ -174,4 +178,15 @@
             </Border>
         </StackPanel>
     </ScrollViewer>
+    <!-- «Наверх»: длинный список датчиков (Алексей 25.10: «внизу меню, когда выбираю, кого посмотреть - кнопка наверх»).
+         Видна только после прокрутки вниз. -->
+    <Button x:Name="TopButton" Style="{StaticResource AccentButton}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+            Margin="0,0,24,16" Visibility="Collapsed" Click="OnTop"
+            ToolTip="{Binding [Sensors.Top.Hint], Source={x:Static s:Loc.Instance}}">
+        <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE74A;" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Foreground="White"/>
+            <TextBlock Text="{Binding [Sensors.Top], Source={x:Static s:Loc.Instance}}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel>
+    </Button>
+    </Grid>
 </UserControl>
