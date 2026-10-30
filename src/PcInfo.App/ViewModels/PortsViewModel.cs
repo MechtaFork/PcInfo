@@ -19,6 +19,7 @@ public sealed partial class PortsViewModel : ObservableObject
     private IReadOnlyList<PortRow> _listening = Array.Empty<PortRow>();
     private IReadOnlyList<PortRow> _connections = Array.Empty<PortRow>();
     private IReadOnlyList<TreeRow> _tree = Array.Empty<TreeRow>();
+    private IReadOnlyList<FreeUsbPort> _free = Array.Empty<FreeUsbPort>();
 
     public PortsViewModel(AppServices services)
     {
@@ -53,14 +54,17 @@ public sealed partial class PortsViewModel : ObservableObject
         try
         {
             var lang = Loc.Instance.Lang;
-            var (tree, listening) = await Task.Run(() =>
+            var (tree, free, listening) = await Task.Run(() =>
             {
                 IReadOnlyList<TreeRow> t;
                 try { t = DeviceTree.Usb(_services.Usb.Devices()); }
                 catch { t = Array.Empty<TreeRow>(); }
-                return (t, PortList.Listening(_services.Ports, _services.Processes, lang));
+                IReadOnlyList<FreeUsbPort> f;
+                try { f = _services.Usb.FreePorts(); }
+                catch { f = Array.Empty<FreeUsbPort>(); }
+                return (t, f, PortList.Listening(_services.Ports, _services.Processes, lang));
             });
-            SetData(tree, listening);
+            SetData(tree, listening, free);
             if (ShowConnections) await LoadConnectionsAsync();
         }
         finally
@@ -70,9 +74,10 @@ public sealed partial class PortsViewModel : ObservableObject
     }
 
     /// <summary>Поставить готовые данные (тесты и кадры).</summary>
-    public void SetData(IReadOnlyList<TreeRow> tree, IReadOnlyList<PortRow> listening)
+    public void SetData(IReadOnlyList<TreeRow> tree, IReadOnlyList<PortRow> listening, IReadOnlyList<FreeUsbPort>? free = null)
     {
         _tree = tree;
+        _free = free ?? Array.Empty<FreeUsbPort>();
         _listening = listening;
         Loaded = true;
         Rebuild();
@@ -91,23 +96,27 @@ public sealed partial class PortsViewModel : ObservableObject
     private void Rebuild()
     {
         var lang = Loc.Instance.Lang;
-        UsbRows = _tree.Select(r => Row(r, lang)).ToList();
+        UsbRows = _tree.Select(r => Row(r, lang, _free)).ToList();
         UsbEmpty = Loaded && _tree.Count == 0;
-        UsbCount = Strings.F("Usb.Count", lang, _tree.Count(r => r.Level > 0 && r.Node.InstanceId.StartsWith("USB", StringComparison.OrdinalIgnoreCase)));
+        UsbCount = Strings.F("Usb.Count", lang, DeviceTree.DeviceCount(_tree));
         ApplyFilter();
     }
 
-    public static UsbRowVm Row(TreeRow r, Lang lang)
+    public static UsbRowVm Row(TreeRow r, Lang lang, IReadOnlyList<FreeUsbPort>? free = null)
     {
         var n = r.Node;
+        var title = UsbNames.Title(n);
         var parts = new List<string>();
-        if (n.Manufacturer is { } m && !n.Name.Contains(m, StringComparison.OrdinalIgnoreCase)) parts.Add(m);
+        if (UsbNames.PortLabel(n, lang) is { } port) parts.Add(port);
+        if (UsbNames.Maker(n.Manufacturer) is { } m && !title.Contains(m, StringComparison.OrdinalIgnoreCase)) parts.Add(m);
+        if (UsbNames.WindowsName(n) is { } w) parts.Add(Strings.F("Usb.WindowsName", lang, w));
         if (r.Functions is { } f) parts.Add(f);
         if (n.Speed is { } s) parts.Add(Strings.T(DeviceTree.SpeedKey(s), lang));
         if (n.MaxPowerMa is { } p) parts.Add((lang == Lang.Ru ? "до " : "up to ") + p + (lang == Lang.Ru ? " мА" : " mA"));
         if (!n.Present) parts.Add(Strings.T("Usb.Disconnected", lang));
+        if (free is not null && UsbNames.FreeLine(free, n.InstanceId, lang) is { } freeLine) parts.Add(freeLine);
         if (n.ProblemCode is { } code and > 0) parts.Insert(0, "⚠ " + Strings.F("Usb.Problem", lang, code));
-        return new UsbRowVm(r.Level, n.Name, string.Join(" · ", parts), n.ProblemCode is > 0, r.Level == 0);
+        return new UsbRowVm(r.Level, title, string.Join(" · ", parts), n.ProblemCode is > 0, r.Level == 0);
     }
 
     private void ApplyFilter()

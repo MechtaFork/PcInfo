@@ -77,6 +77,14 @@ public class PlatformLaws
         Assert.All(nodes, n => Assert.False(string.IsNullOrEmpty(n.InstanceId)));
         var tree = DeviceTree.Usb(nodes);
         Assert.Equal(tree.Count, tree.Select(t => t.Node.InstanceId).Distinct().Count());
+        // Имена портов (Алексей 25.10): у подключённых USB-устройств Windows знает «Port_#N.Hub_#M».
+        var usb = tree.Where(t => t.Level > 0 && !DeviceTree.IsRootHub(t.Node)).ToList();
+        if (usb.Count > 0) Assert.Contains(usb, t => UsbNames.ParseLocation(t.Node.Location) is not null);
+        var free = new UsbSource().FreePorts();
+        Assert.All(free, f => Assert.InRange(f.Port, 1, 255));
+        var dump = Environment.GetEnvironmentVariable("PCINFO_USB_DUMP");
+        if (!string.IsNullOrEmpty(dump))
+            File.WriteAllLines(dump, tree.Select(t => PcInfo.App.ViewModels.PortsViewModel.Row(t, Lang.Ru, free)).Select(r => new string(' ', r.Level * 2) + r.Name + " | " + r.Details));
     }
 
     [Fact]

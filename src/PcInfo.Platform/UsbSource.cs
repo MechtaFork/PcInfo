@@ -12,6 +12,11 @@ namespace PcInfo.Platform;
 /// </summary>
 public sealed class UsbSource : IUsbSource
 {
+    private List<FreeUsbPort> _free = new();
+
+    /// <summary>Свободные порты - те, что нашлись при последнем <see cref="Devices"/>.</summary>
+    public IReadOnlyList<FreeUsbPort> FreePorts() => _free;
+
     public IReadOnlyList<DeviceNode> Devices()
     {
         var ids = DeviceIds();
@@ -27,21 +32,72 @@ public sealed class UsbSource : IUsbSource
             if (CM_Get_DevNode_Status(out var status, out var prob, inst, 0) == 0 && (status & DnHasProblem) != 0) problem = (int)prob;
             var driver = Prop(inst, CmDrpDriver);
             if (driver is not null) byDriverKey[driver] = nodes.Count;
-            nodes.Add(new DeviceNode(id, parent, name, Prop(inst, CmDrpClass), problem, true, null, null, Prop(inst, CmDrpMfg)));
+            nodes.Add(new DeviceNode(id, parent, name, Prop(inst, CmDrpClass), problem, true, null, null, Prop(inst, CmDrpMfg),
+                BusReportedName(inst), Prop(inst, CmDrpLocationInformation)));
         }
 
-        foreach (var (driverKey, speed, power) in HubPorts())
+        var hubs = HubPorts();
+        foreach (var p in hubs.Where(p => p.DriverKey is not null))
         {
-            if (!byDriverKey.TryGetValue(driverKey, out var i)) continue;
-            nodes[i] = nodes[i] with { Speed = speed, MaxPowerMa = power };
+            if (!byDriverKey.TryGetValue(p.DriverKey!, out var i)) continue;
+            nodes[i] = nodes[i] with { Speed = p.Speed, MaxPowerMa = p.PowerMa, Port = p.Kind };
         }
+        _free = FreeOf(hubs);
         return nodes;
+    }
+
+    /// <summary>
+    /// Свободный порт: ничего не включено, порт доступен снаружи и его «пара» (порт USB 2.0 у порта USB 3 - тот же
+    /// разъём) тоже пуста: иначе разъём с флешкой USB 3 показался бы свободным по своей половине USB 2.0.
+    /// </summary>
+    private static List<FreeUsbPort> FreeOf(List<HubPort> ports)
+    {
+        static string Key(string? hub) => (hub ?? "").Replace(@"\\?\", "", StringComparison.Ordinal).Trim().ToLowerInvariant();
+        var busy = ports.Where(p => p.Connected).Select(p => (Key(p.HubPath), p.Port)).ToHashSet();
+        return ports
+            .Where(p => !p.Connected && p.Kind.UserConnectable == true && p.HubInstanceId is not null)
+            .Where(p => p.CompanionPort is not { } cp || cp == 0 || !busy.Contains((Key(string.IsNullOrEmpty(p.CompanionHub) ? p.HubPath : p.CompanionHub), cp)))
+            .Select(p => new FreeUsbPort(p.HubInstanceId!, p.Port, p.Kind))
+            .ToList();
+    }
+
+    // ---------- Имя от самого устройства ----------
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DevPropKey
+    {
+        public Guid Fmtid;
+        public uint Pid;
+    }
+
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+    private static extern int CM_Get_DevNode_PropertyW(uint inst, ref DevPropKey key, out uint type, byte[]? buffer, ref int size, int flags);
+
+    /// <summary>DEVPKEY_Device_BusReportedDeviceDesc: строка, которую сообщает само устройство («USB Receiver»).</summary>
+    private static string? BusReportedName(uint inst)
+    {
+        try
+        {
+            var key = new DevPropKey { Fmtid = new Guid("540b947e-8b40-45bc-a8a2-6a0b894cbda2"), Pid = 4 };
+            var size = 0;
+            CM_Get_DevNode_PropertyW(inst, ref key, out _, null, ref size, 0);
+            if (size <= 2 || size > 4096) return null;
+            var buf = new byte[size];
+            if (CM_Get_DevNode_PropertyW(inst, ref key, out var type, buf, ref size, 0) != 0 || type != 0x12) return null; // DEVPROP_TYPE_STRING
+            var s = Encoding.Unicode.GetString(buf, 0, size).Split('\0')[0].Trim();
+            return s.Length == 0 ? null : s;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     // ---------- Configuration Manager ----------
 
     private const int CmGetIdListFilterPresent = 0x100;
-    private const int CmDrpDeviceDesc = 0x01, CmDrpClass = 0x08, CmDrpDriver = 0x0A, CmDrpMfg = 0x0C, CmDrpFriendlyName = 0x0D;
+    private const int CmDrpDeviceDesc = 0x01, CmDrpClass = 0x08, CmDrpDriver = 0x0A, CmDrpMfg = 0x0C, CmDrpFriendlyName = 0x0D,
+        CmDrpLocationInformation = 0x0E;
     private const uint DnHasProblem = 0x400;
 
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
@@ -99,7 +155,20 @@ public sealed class UsbSource : IUsbSource
     private static readonly Guid HubInterface = new("f18a0e88-c30c-11d0-8815-00a0c906bed8");
     private const int DigcfPresent = 0x2, DigcfDeviceInterface = 0x10;
     private const uint IoctlNodeInfo = 0x220408, IoctlConnInfoEx = 0x220448, IoctlConnInfoExV2 = 0x22045C,
-        IoctlDriverKey = 0x220420, IoctlDescriptor = 0x220410;
+        IoctlDriverKey = 0x220420, IoctlDescriptor = 0x220410, IoctlPortConnector = 0x220454;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SpDevinfoData
+    {
+        public int cbSize;
+        public Guid ClassGuid;
+        public uint DevInst;
+        public IntPtr Reserved;
+    }
+
+    /// <summary>Порт хаба: что включено (ключ драйвера), скорость, питание, вид порта, пара USB 2/3.</summary>
+    private sealed record HubPort(string HubPath, string? HubInstanceId, int Port, bool Connected, string? DriverKey, UsbSpeed? Speed,
+        int? PowerMa, UsbPortKind Kind, int? CompanionPort, string? CompanionHub);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct SpDeviceInterfaceData
@@ -119,6 +188,9 @@ public sealed class UsbSource : IUsbSource
     [DllImport("setupapi.dll", CharSet = CharSet.Unicode)]
     private static extern bool SetupDiGetDeviceInterfaceDetail(IntPtr set, ref SpDeviceInterfaceData data, IntPtr detail, int size, out int required, IntPtr devInfo);
 
+    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, EntryPoint = "SetupDiGetDeviceInterfaceDetailW")]
+    private static extern bool SetupDiGetDeviceInterfaceDetailInfo(IntPtr set, ref SpDeviceInterfaceData data, IntPtr detail, int size, out int required, ref SpDevinfoData devInfo);
+
     [DllImport("setupapi.dll")]
     private static extern bool SetupDiDestroyDeviceInfoList(IntPtr set);
 
@@ -128,9 +200,9 @@ public sealed class UsbSource : IUsbSource
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool DeviceIoControl(SafeFileHandle h, uint code, byte[] inBuf, int inSize, byte[] outBuf, int outSize, out int returned, IntPtr overlapped);
 
-    private static List<string> HubPaths()
+    private static List<(string Path, string? InstanceId)> HubPaths()
     {
-        var paths = new List<string>();
+        var paths = new List<(string, string?)>();
         var guid = HubInterface;
         var set = SetupDiGetClassDevs(ref guid, IntPtr.Zero, IntPtr.Zero, DigcfPresent | DigcfDeviceInterface);
         if (set == IntPtr.Zero || set == new IntPtr(-1)) return paths;
@@ -146,20 +218,21 @@ public sealed class UsbSource : IUsbSource
                 try
                 {
                     Marshal.WriteInt32(mem, IntPtr.Size == 8 ? 8 : 6); // cbSize SP_DEVICE_INTERFACE_DETAIL_DATA_W
-                    if (SetupDiGetDeviceInterfaceDetail(set, ref data, mem, required, out _, IntPtr.Zero))
-                        paths.Add(Marshal.PtrToStringUni(mem + 4) ?? "");
+                    var info = new SpDevinfoData { cbSize = Marshal.SizeOf<SpDevinfoData>() };
+                    if (SetupDiGetDeviceInterfaceDetailInfo(set, ref data, mem, required, out _, ref info))
+                        paths.Add((Marshal.PtrToStringUni(mem + 4) ?? "", DeviceId(info.DevInst)));
                 }
                 finally { Marshal.FreeHGlobal(mem); }
             }
         }
         finally { SetupDiDestroyDeviceInfoList(set); }
-        return paths.Where(p => p.Length > 0).ToList();
+        return paths.Where(p => p.Item1.Length > 0).ToList();
     }
 
-    private static IEnumerable<(string DriverKey, UsbSpeed? Speed, int? PowerMa)> HubPorts()
+    private static List<HubPort> HubPorts()
     {
-        var result = new List<(string, UsbSpeed?, int?)>();
-        foreach (var path in HubPaths())
+        var result = new List<HubPort>();
+        foreach (var (path, hubId) in HubPaths())
         {
             try
             {
@@ -174,9 +247,13 @@ public sealed class UsbSource : IUsbSource
                     var conn = new byte[512];
                     BitConverter.GetBytes(port).CopyTo(conn, 0);
                     if (!DeviceIoControl(h, IoctlConnInfoEx, conn, conn.Length, conn, conn.Length, out _, IntPtr.Zero)) continue;
-                    if (BitConverter.ToInt32(conn, 31) != 1) continue; // DeviceConnected
+                    var (kind, companionPort, companionHub) = PortKind(h, port);
+                    if (BitConverter.ToInt32(conn, 31) != 1) // не DeviceConnected - порт свободен
+                    {
+                        result.Add(new HubPort(path, hubId, port, false, null, null, null, kind, companionPort, companionHub));
+                        continue;
+                    }
                     var key = DriverKey(h, port);
-                    if (key is null) continue;
                     UsbSpeed? speed = conn[23] switch
                     {
                         0 => UsbSpeed.Low,
@@ -195,12 +272,45 @@ public sealed class UsbSource : IUsbSource
                         if ((flags & 4) != 0) speed = UsbSpeed.SuperPlus;
                         else if ((flags & 1) != 0) speed = UsbSpeed.Super;
                     }
-                    result.Add((key, speed, MaxPower(h, port, speed)));
+                    result.Add(new HubPort(path, hubId, port, true, key, speed, key is null ? null : MaxPower(h, port, speed), kind, companionPort, companionHub));
                 }
             }
             catch { /* хаб, который не ответил, просто без скорости */ }
         }
         return result;
+    }
+
+    /// <summary>
+    /// Вид порта: умеет ли USB 3 (IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX_V2, SupportedUsbProtocols), разъём
+    /// Type-C и доступен ли снаружи (IOCTL_USB_GET_PORT_CONNECTOR_PROPERTIES), пара - порт того же разъёма.
+    /// </summary>
+    private static (UsbPortKind Kind, int? CompanionPort, string? CompanionHub) PortKind(SafeFileHandle h, int port)
+    {
+        bool? usb3 = null, typeC = null, user = null;
+        int? companionPort = null;
+        string? companionHub = null;
+        var v2 = new byte[16];
+        BitConverter.GetBytes(port).CopyTo(v2, 0);
+        BitConverter.GetBytes(16).CopyTo(v2, 4);
+        BitConverter.GetBytes(7).CopyTo(v2, 8);
+        if (DeviceIoControl(h, IoctlConnInfoExV2, v2, v2.Length, v2, v2.Length, out _, IntPtr.Zero))
+        {
+            var protocols = BitConverter.ToInt32(v2, 8);
+            if (protocols != 0) usb3 = (protocols & 4) != 0;
+        }
+        var cp = new byte[512];
+        BitConverter.GetBytes(port).CopyTo(cp, 0);
+        if (DeviceIoControl(h, IoctlPortConnector, cp, cp.Length, cp, cp.Length, out var ret, IntPtr.Zero) && ret >= 16)
+        {
+            var props = BitConverter.ToInt32(cp, 8);
+            user = (props & 1) != 0;
+            typeC = (props & 8) != 0;
+            var cpn = BitConverter.ToUInt16(cp, 14);
+            companionPort = cpn == 0 ? null : cpn;
+            var len = Math.Min(BitConverter.ToInt32(cp, 4), ret) - 16;
+            if (len > 2) companionHub = Encoding.Unicode.GetString(cp, 16, len).Split('\0')[0];
+        }
+        return (new UsbPortKind(usb3, typeC, user), companionPort, companionHub);
     }
 
     private static string? DriverKey(SafeFileHandle h, int port)
