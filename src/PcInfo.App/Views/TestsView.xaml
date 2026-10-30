@@ -27,6 +27,71 @@
                 </StackPanel>
             </Border>
 
+            <!-- Этап 6: стресс процессора и троттлинг -->
+            <Border x:Name="StressCard" Style="{StaticResource Card}" DataContext="{Binding Stress}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Stress.Title], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,10" Text="{Binding [Stress.Note], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource Label}" Text="{Binding [Stress.Load], Source={x:Static s:Loc.Instance}}" Margin="0,0,0,4"/>
+                    <ItemsControl ItemsSource="{Binding Kinds}" Focusable="False" IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton Style="{StaticResource Chip}" GroupName="stresskind" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=OneWay}"
+                                             Command="{Binding DataContext.SelectKindCommand, ElementName=StressCard}" CommandParameter="{Binding}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Style="{StaticResource Label}" Text="{Binding [Stress.Time], Source={x:Static s:Loc.Instance}}" Margin="0,4,0,4"/>
+                    <ItemsControl ItemsSource="{Binding Durations}" Focusable="False" IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton Style="{StaticResource Chip}" GroupName="stresstime" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=OneWay}"
+                                             Command="{Binding DataContext.SelectDurationCommand, ElementName=StressCard}" CommandParameter="{Binding}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <Button Style="{StaticResource AccentButton}" Command="{Binding StartCommand}"
+                                IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}"
+                                Content="{Binding [Stress.Start], Source={x:Static s:Loc.Instance}}"/>
+                        <Button x:Name="StressStop" Style="{StaticResource PillButton}" Margin="8,0,0,0" Command="{Binding StopCommand}"
+                                Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
+                                Content="{Binding [Stress.Stop], Source={x:Static s:Loc.Instance}}"/>
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Value}" Margin="0,10,0,0" Text="{Binding Status}"
+                               Visibility="{Binding Status, Converter={StaticResource NullToCollapsed}}"/>
+                    <TextBlock Style="{StaticResource Label}" Text="{Binding ElapsedText}" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Style="{StaticResource Label}" Text="{Binding LiveText}" Visibility="{Binding LiveText, Converter={StaticResource NullToCollapsed}}"/>
+                    <UniformGrid Columns="2" Margin="0,8,0,0" Visibility="{Binding HasCharts, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Margin="0,0,8,8">
+                            <TextBlock Style="{StaticResource Label}" Text="{Binding [Stress.Chart.Clock], Source={x:Static s:Loc.Instance}}"/>
+                            <c:LiveChart Height="70" Points="{Binding ClockPoints}" Now="{Binding ChartNow}" Window="{Binding ChartWindow}"
+                                         Stroke="{DynamicResource Accent}" GridBrush="{DynamicResource GlassBorder}"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,8">
+                            <TextBlock Style="{StaticResource Label}" Text="{Binding [Stress.Chart.Load], Source={x:Static s:Loc.Instance}}"/>
+                            <c:LiveChart Height="70" Points="{Binding LoadPoints}" Now="{Binding ChartNow}" Window="{Binding ChartWindow}"
+                                         Stroke="{DynamicResource Accent}" GridBrush="{DynamicResource GlassBorder}"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,8,0">
+                            <TextBlock Style="{StaticResource Label}" Text="{Binding [Stress.Chart.Temp], Source={x:Static s:Loc.Instance}}"/>
+                            <c:LiveChart Height="70" Points="{Binding TempPoints}" Now="{Binding ChartNow}" Window="{Binding ChartWindow}"
+                                         Stroke="{DynamicResource Accent}" GridBrush="{DynamicResource GlassBorder}"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="{Binding [Stress.Chart.Power], Source={x:Static s:Loc.Instance}}"/>
+                            <c:LiveChart Height="70" Points="{Binding PowerPoints}" Now="{Binding ChartNow}" Window="{Binding ChartWindow}"
+                                         Stroke="{DynamicResource Accent}" GridBrush="{DynamicResource GlassBorder}"/>
+                        </StackPanel>
+                    </UniformGrid>
+                    <ContentControl Margin="0,6,0,0" Content="{Binding ResultRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding CompareText}"
+                               Visibility="{Binding CompareText, Converter={StaticResource NullToCollapsed}}"/>
+                </StackPanel>
+            </Border>
+
             <!-- Тест диска -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>

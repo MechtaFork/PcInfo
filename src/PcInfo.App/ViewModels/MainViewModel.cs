@@ -26,6 +26,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Overview = new OverviewViewModel(services, Sensors);
         Ports = new PortsViewModel(services);
         Tests = new TestsViewModel(services, () => _settings, SaveSettings);
+        BenchHistory = new PcInfo.Core.Bench.BenchHistory(services.BenchHistoryPath);
+        Stress = new StressViewModel(services, Sensors, BenchHistory);
+        Tests.Stress = Stress;
         try { _isAdmin = services.IsAdmin(); }
         catch { _isAdmin = false; }
         Hardware.Loaded += _ => RebuildReport();
@@ -38,6 +41,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public OverviewViewModel Overview { get; }
     public PortsViewModel Ports { get; }
     public TestsViewModel Tests { get; }
+    public StressViewModel Stress { get; }
+    public PcInfo.Core.Bench.BenchHistory BenchHistory { get; }
     public AppSettings Settings => _settings;
 
     [ObservableProperty] private AppPage _page = AppPage.Hardware;
@@ -127,6 +132,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Hardware.Detach();
         Ports.Detach();
         Overview.Dispose();
+        Stress.Dispose();
         Sensors.Dispose();
     }
 }

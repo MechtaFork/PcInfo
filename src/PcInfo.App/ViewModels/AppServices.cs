@@ -46,6 +46,9 @@ public sealed record AppServices(
     /// <summary>Сколько секунд мерить каждую скорость памяти (в законах - доли секунды).</summary>
     public double MemorySecondsPerTest { get; init; } = 0.4;
 
+    /// <summary>Файл истории прогонов тестов (null - история только в памяти: законы и кадры).</summary>
+    public string? BenchHistoryPath { get; init; }
+
     /// <summary>Папка Windows (по ней узнаётся системный диск для предупреждения теста диска).</summary>
     public string SystemFolder { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
 }

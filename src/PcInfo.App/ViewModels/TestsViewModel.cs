@@ -69,6 +69,9 @@ public sealed partial class TestsViewModel : ObservableObject
     [ObservableProperty] private string _memStatus = "";
     [ObservableProperty] private bool _memFailed;
 
+    /// <summary>Стресс процессора (этап 6) - своя модель, карточка на этой же странице.</summary>
+    public StressViewModel? Stress { get; set; }
+
     public DiskResult? LastDisk { get; private set; }
     public MemResult? LastMem { get; private set; }
 

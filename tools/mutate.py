@@ -91,6 +91,17 @@ MUTANTS = [
     (CORE + "Overview/Overview.cs", "x >= 0 ? Math.Min(x, 100) : null;", "x >= 0 ? x : null;", "OverviewLaws", "проценты больше 100"),
     ("src/PcInfo.App/Views/OverviewView.xaml.cs", "width > 0 && width < StackWidth", "false", "OverviewLaws", "узкий «Обзор» в две колонки"),
     (CORE + "Units.cs", "if (mb < 1) return", "if (mb < 0) return", "RawAndUnitsLaws", "«0 МБ/с» у сети"),
+    # Этап 6
+    (CORE + "Bench/CpuStress.cs", "while (!token.IsCancellationRequested && (deadline is null || _clock.Elapsed < deadline))", "while (deadline is null || _clock.Elapsed < deadline)", "StressLaws", "Стоп не останавливает"),
+    (CORE + "Bench/Throttle.cs", "                if (after < limit) crossT = rest[i].T;", "                crossT = rest[i].T;", "StressLaws", "провал шума как троттлинг"),
+    (CORE + "Bench/Throttle.cs", "if (hot >= lim - 3) return ThrottleReason.Thermal;", "if (false) return ThrottleReason.Thermal;", "StressLaws", "перегрев не причина"),
+    (CORE + "Bench/Throttle.cs", "if (pts.Count < 4) return new ThrottleResult(false, null, null, ThrottleReason.NoData", "if (pts.Count < 4) return new ThrottleResult(false, null, null, ThrottleReason.None", "StressLaws", "нет датчиков как «нет троттлинга»"),
+    (CORE + "Bench/BenchHistory.cs", "catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or IOException or UnauthorizedAccessException)", "catch (JsonException)", "StressLaws", "битая история роняет"),
+    (CORE + "Bench/BenchHistory.cs", "var change = b / a - 1;", "var change = (b - a) / Math.Max(a, b);", "StressLaws", "сравнение несимметрично"),
+    (CORE + "Bench/BenchHistory.cs", "!(key.Contains(\"latency\", StringComparison.OrdinalIgnoreCase) || ", "!(", "StressLaws", "задержка «больше - лучше»"),
+    (CORE + "Bench/BoundedSeries.cs", "if (_points.Count <= Capacity) return;", "return;", "StressVmLaws", "ряд стресса без предела"),
+    ("src/PcInfo.App/ViewModels/StressViewModel.cs", "        _sensors.SetFastPolling(true);", "", "StressVmLaws", "датчики не раз в 0,5 с"),
+    ("src/PcInfo.App/ViewModels/StressViewModel.cs", "var previous = _history.Last(record.TestId);", "BenchRecord? previous = null;", "StressVmLaws", "нет сравнения с прошлым"),
 ]
 
 

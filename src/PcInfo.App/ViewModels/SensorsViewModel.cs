@@ -256,6 +256,15 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
     private static string TitleOf(SensorRowVm row) =>
         $"{SensorRules.DeviceTitle(row.Reading.DeviceKind, row.Reading.Device, Loc.Instance.Lang)} / {row.Name}";
 
+    /// <summary>Опрос раз в 0,5 с, пока идёт стресс (решение 25.10: датчики раз в 0,5 с); иначе - обычный интервал.</summary>
+    public void SetFastPolling(bool fast)
+    {
+        FastPolling = fast;
+        if (_timer is not null) _timer.Interval = fast ? TimeSpan.FromMilliseconds(500) : _services.SensorInterval;
+    }
+
+    public bool FastPolling { get; private set; }
+
     [RelayCommand]
     private void TogglePause() => IsPaused = !IsPaused;
 
