@@ -81,6 +81,16 @@ MUTANTS = [
     ("src/PcInfo.App/Controls/ScrollChain.cs", "(delta > 0 && offset <= 0.5)", "(delta > 0 && offset <= -1)", "ViewReviewLaws", "колесо у верхнего края"),
     ("src/PcInfo.App/Views/PortsView.xaml", "<Setter Property=\"c:ScrollChain.IsEnabled\" Value=\"True\"/>", "", "ViewReviewLaws", "списки без передачи колеса"),
     ("src/PcInfo.App/Views/SensorsView.xaml", "Visibility=\"{Binding SelectedEmpty, Converter={StaticResource BoolToVis}}\"", "Visibility=\"Collapsed\"", "ViewReviewLaws", "пустой график без подписи"),
+    (CORE + "Sensors/ChartPick.cs", "if (lo > 0 && Math.Abs(points[lo - 1].T - t) <= Math.Abs(points[lo].T - t)) lo--;", "", "AlexeyRemarksLaws", "ближайшая точка - только справа"),
+    (CORE + "Sensors/ChartPick.cs", "wallNow.AddSeconds(Math.Clamp(pointT - now, -86400, 86400))", "wallNow.AddSeconds(Math.Clamp(now - pointT, -86400, 86400))", "AlexeyRemarksLaws", "время точки в будущем"),
+    ("src/PcInfo.App/ViewModels/SensorsViewModel.cs", "    private void Choose(SensorRowVm? row)\n    {\n        PickT = double.NaN;", "    private void Choose(SensorRowVm? row)\n    {", "AlexeyRemarksLaws", "точка остаётся у другого датчика"),
+    ("src/PcInfo.App/Views/SensorsView.xaml.cs", "viewport > 0 && offset > Math.Max(160, viewport / 2)", "viewport > 0 && offset > 1e9", "AlexeyRemarksLaws", "нет кнопки «Наверх»"),
+    (CORE + "Overview/Overview.cs", "Space(s.MemTotal is { } t && s.MemFree is { } f ? t - f : null, s.MemTotal)", "Space(s.MemFree, s.MemTotal)", "OverviewLaws", "свободная память как занятая"),
+    (CORE + "Overview/Overview.cs", "total is > 0 && used is >= 0 && used <= total ? (used, total)", "total is > 0 && used is >= 0 ? (used, total)", "OverviewLaws", "занято больше всего"),
+    (CORE + "Overview/Overview.cs", "new[] { \"Tctl\", \"Package\", \"Core Max\", \"Core Average\" }", "new[] { \"Package\", \"Core Max\", \"Core Average\" }", "OverviewLaws", "температура процессора не Tctl"),
+    (CORE + "Overview/Overview.cs", "x >= 0 ? Math.Min(x, 100) : null;", "x >= 0 ? x : null;", "OverviewLaws", "проценты больше 100"),
+    ("src/PcInfo.App/Views/OverviewView.xaml.cs", "width > 0 && width < StackWidth", "false", "OverviewLaws", "узкий «Обзор» в две колонки"),
+    (CORE + "Units.cs", "if (mb < 1) return", "if (mb < 0) return", "RawAndUnitsLaws", "«0 МБ/с» у сети"),
 ]
 
 
