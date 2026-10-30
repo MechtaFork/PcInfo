@@ -142,6 +142,9 @@ public static class HardwareCollector
             dx = Array.Empty<DxgiAdapter>();
         }
         var classMemory = VideoClassMemory(src.Registry);
+        IReadOnlyList<DisplayMode> modes;
+        try { modes = src.Displays.Current() ?? Array.Empty<DisplayMode>(); }
+        catch { modes = Array.Empty<DisplayMode>(); }
         var hardware = dx.Where(a => a is not null && !a.IsSoftware && !string.IsNullOrWhiteSpace(a.Description)).ToList();
         var used = new HashSet<DxgiAdapter>();
         var result = new List<GpuInfo>();
@@ -162,10 +165,11 @@ public static class HardwareCollector
                        : match is not null && match.DedicatedVideoMemory > 0 ? match.DedicatedVideoMemory
                        : RangeL(r.Long("AdapterRAM"), 1, long.MaxValue);
             var vendor = Clean(r.Str("AdapterCompatibility")) ?? (ids is { } i ? VendorOf(i.Ven) : null) ?? (match is not null ? VendorOf(match.VendorId) : null);
+            var w = Range(r.Long("CurrentHorizontalResolution"), 1, 100000);
+            var h = Range(r.Long("CurrentVerticalResolution"), 1, 100000);
             result.Add(new GpuInfo(name, vram, fromRegistry is > 0 || (match is not null && match.DedicatedVideoMemory > 0),
-                Clean(r.Str("DriverVersion")), Raw.CimDate(r["DriverDate"]),
-                Range(r.Long("CurrentHorizontalResolution"), 1, 100000), Range(r.Long("CurrentVerticalResolution"), 1, 100000),
-                Range(r.Long("CurrentRefreshRate"), 1, 1000), vendor));
+                Clean(r.Str("DriverVersion")), Raw.CimDate(r["DriverDate"]), w, h,
+                GpuRefresh(w, h, Range(r.Long("CurrentRefreshRate"), 1, 1000), modes), vendor));
         }
         // DXGI видит карту, а WMI нет (бывает без драйвера в WMI) - всё равно покажем.
         foreach (var a in hardware.Where(a => !used.Contains(a)))
@@ -174,6 +178,18 @@ public static class HardwareCollector
                 a.DedicatedVideoMemory > 0, null, null, null, null, null, VendorOf(a.VendorId)));
         }
         return result.ToArray();
+    }
+
+    /// <summary>
+    /// Частота экрана у видеокарты. WMI (CurrentRefreshRate) помнит частоту отключённого монитора: «239 Гц» при
+    /// подключённом DELL на 60 Гц (ревью 30.10, Б3). Поэтому - из режима экрана с тем же разрешением (главный первым);
+    /// такого режима нет - частоты нет; режимов не узнать вовсе - тогда запасом WMI.
+    /// </summary>
+    public static int? GpuRefresh(int? width, int? height, int? wmiHz, IReadOnlyList<DisplayMode> modes)
+    {
+        if (modes.Count == 0) return wmiHz;
+        var m = modes.Where(x => x is not null && x.Width == width && x.Height == height).OrderByDescending(x => x.Primary).FirstOrDefault();
+        return m is null ? null : Range(m.RefreshHz, 1, 1000);
     }
 
     /// <summary>Ключ класса видеоадаптеров в реестре.</summary>

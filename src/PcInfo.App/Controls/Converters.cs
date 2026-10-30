@@ -45,8 +45,7 @@ public sealed class DeviceTitleConverter : IMultiValueConverter
     {
         var device = values.Length > 1 ? values[1] as string ?? "" : "";
         if (values.Length < 3 || values[0] is not PcInfo.Core.Sensors.DeviceKind kind || values[2] is not PcInfo.Core.Lang lang) return device;
-        var label = PcInfo.Core.Strings.T(PcInfo.Core.Sensors.SensorRules.DeviceKey(kind), lang);
-        return device.Length == 0 ? label : $"{label} · {device}";
+        return PcInfo.Core.Sensors.SensorRules.DeviceTitle(kind, device, lang);
     }
 
     public object[] ConvertBack(object? value, Type[] targetTypes, object? parameter, CultureInfo culture) => throw new NotSupportedException();

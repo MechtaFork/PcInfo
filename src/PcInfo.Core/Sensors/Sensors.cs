@@ -24,6 +24,27 @@ public static class SensorRules
 
     /// <summary>Ключ подписи типа устройства для заголовка группы («Накопитель · AGI1T0G43AI818»).</summary>
     public static string DeviceKey(DeviceKind kind) => "Device." + kind;
+
+    /// <summary>
+    /// Заголовок группы: тип и модель. У памяти библиотека называет устройства «Total Memory» и «Virtual Memory» -
+    /// это не модели, а виды памяти: оперативная и виртуальная (с файлом подкачки) - ревью 30.10, В3.
+    /// </summary>
+    public static string DeviceTitle(DeviceKind kind, string? device, Lang lang)
+    {
+        device = device?.Trim() ?? "";
+        if (kind == DeviceKind.Memory)
+            return device.Contains("virtual", StringComparison.OrdinalIgnoreCase)
+                ? Strings.T("Device.VirtualMemory", lang)
+                : Strings.T(DeviceKey(kind), lang);
+        var label = Strings.T(DeviceKey(kind), lang);
+        return device.Length == 0 ? label : $"{label} · {device}";
+    }
+
+    /// <summary>Подпись строки датчика: у памяти «Memory» - это занятость, так и пишем.</summary>
+    public static string DisplayName(SensorReading r, Lang lang) =>
+        r.DeviceKind == DeviceKind.Memory && r.Kind == SensorKind.Load && string.Equals(r.Name, "Memory", StringComparison.OrdinalIgnoreCase)
+            ? Strings.T("Sensor.MemoryUsed", lang)
+            : r.Name;
 }
 
 /// <summary>Что с библиотекой датчиков: запустилась ли, есть ли драйвер, права.</summary>

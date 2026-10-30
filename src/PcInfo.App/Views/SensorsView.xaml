@@ -62,6 +62,9 @@
                                  LabelBrush="{DynamicResource TextDim}"/>
                     <TextBlock Style="{StaticResource NoteText}" Margin="0,8,0,0" Text="{Binding [Sensors.None], Source={x:Static s:Loc.Instance}}"
                                Visibility="{Binding Selected, Converter={StaticResource NullToVisible}}"/>
+                    <TextBlock x:Name="NoPointsNote" Style="{StaticResource NoteText}" Margin="0,8,0,0" TextWrapping="Wrap"
+                               Text="{Binding [Sensors.NoPoints], Source={x:Static s:Loc.Instance}}"
+                               Visibility="{Binding SelectedEmpty, Converter={StaticResource BoolToVis}}"/>
                 </StackPanel>
             </Border>
 

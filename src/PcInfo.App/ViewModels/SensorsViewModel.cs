@@ -19,7 +19,7 @@ public sealed partial class SensorRowVm : ObservableObject
     }
 
     public string Id { get; }
-    [ObservableProperty] private SensorReading _reading;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Name))] private SensorReading _reading;
     [ObservableProperty] private string _valueText = "-";
     [ObservableProperty] private string _rangeText = "";
     [ObservableProperty] private IReadOnlyList<SensorPoint> _points = Array.Empty<SensorPoint>();
@@ -27,7 +27,9 @@ public sealed partial class SensorRowVm : ObservableObject
     [ObservableProperty] private bool _isSelected;
     [ObservableProperty] private string _kindText = "";
 
-    public string Name => Reading.Name;
+    public string Name => SensorRules.DisplayName(Reading, Loc.Instance.Lang);
+
+    public void Relabel() => OnPropertyChanged(nameof(Name));
 }
 
 /// <summary>Устройство и его датчики.</summary>
@@ -52,6 +54,7 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
     private ISensorSource? _source;
     private DispatcherTimer? _timer;
     private bool _busy;
+    private bool _userPicked;
 
     public SensorsViewModel(AppServices services, Func<AppSettings> settings, Action<AppSettings> save)
     {
@@ -78,8 +81,11 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _driverMissing;
     [ObservableProperty] private string? _alertText;
     [ObservableProperty] private bool _isPaused;
-    [ObservableProperty] private SensorRowVm? _selected;
-    [ObservableProperty] private IReadOnlyList<SensorPoint> _selectedPoints = Array.Empty<SensorPoint>();
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SelectedEmpty))] private SensorRowVm? _selected;
+
+    /// <summary>Датчик выбран, но точек у него нет: над пустым графиком - пометка, почему (ревью 30.10, Б1).</summary>
+    public bool SelectedEmpty => Selected is not null && SelectedPoints.Count == 0;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SelectedEmpty))] private IReadOnlyList<SensorPoint> _selectedPoints = Array.Empty<SensorPoint>();
     [ObservableProperty] private string _selectedTitle = "";
     [ObservableProperty] private string _selectedUnit = "";
     [ObservableProperty] private double _now;
@@ -182,15 +188,44 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
             row.KindText = Strings.T("Kind." + last.Kind, Loc.Instance.Lang);
         }
         if (Selected is null || !_rows.ContainsKey(Selected.Id))
-            Select(_rows.Values.FirstOrDefault(r => r.Reading.Kind == SensorKind.Temperature && r.Reading.DeviceKind == DeviceKind.Cpu)
-                   ?? _rows.Values.FirstOrDefault(r => r.Reading.Kind == SensorKind.Temperature)
-                   ?? _rows.Values.FirstOrDefault());
+        {
+            _userPicked = false;
+            Choose(DefaultRow());
+        }
+        else if (!_userPicked && Selected.Points.Count == 0 && DefaultRow() is { Points.Count: > 0 } better)
+            Choose(better); // сам выбранный по умолчанию датчик молчит (без прав) - берём тот, у которого есть данные
         else
             SelectedPoints = Selected.Points;
     }
 
+    /// <summary>
+    /// Датчик по умолчанию для большого графика: температура процессора, любая температура, нагрузка процессора,
+    /// любой - но в каждой ступени сперва тот, у кого есть точки.
+    /// </summary>
+    public SensorRowVm? DefaultRow()
+    {
+        var rows = Groups.SelectMany(g => g.Rows).ToList();
+        Func<SensorRowVm, bool>[] steps =
+        {
+            r => r.Reading.Kind == SensorKind.Temperature && r.Reading.DeviceKind == DeviceKind.Cpu,
+            r => r.Reading.Kind == SensorKind.Temperature,
+            r => r.Reading.Kind == SensorKind.Load && r.Reading.DeviceKind == DeviceKind.Cpu,
+            _ => true,
+        };
+        foreach (var step in steps)
+            if (rows.FirstOrDefault(r => step(r) && r.Points.Count > 0) is { } withData) return withData;
+        return rows.FirstOrDefault(r => steps[0](r)) ?? rows.FirstOrDefault(r => steps[1](r)) ?? rows.FirstOrDefault();
+    }
+
+    /// <summary>Выбор человеком (щелчок по строке): больше не подменяем его датчиком по умолчанию.</summary>
     [RelayCommand]
     public void Select(SensorRowVm? row)
+    {
+        _userPicked = row is not null;
+        Choose(row);
+    }
+
+    private void Choose(SensorRowVm? row)
     {
         if (Selected is not null) Selected.IsSelected = false;
         Selected = row;
@@ -202,9 +237,12 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
         }
         row.IsSelected = true;
         SelectedPoints = row.Points;
-        SelectedTitle = $"{row.Reading.Device} / {row.Reading.Name}";
+        SelectedTitle = TitleOf(row);
         SelectedUnit = Unit(row.Reading.Kind, Loc.Instance.Lang);
     }
+
+    private static string TitleOf(SensorRowVm row) =>
+        $"{SensorRules.DeviceTitle(row.Reading.DeviceKind, row.Reading.Device, Loc.Instance.Lang)} / {row.Name}";
 
     [RelayCommand]
     private void TogglePause() => IsPaused = !IsPaused;
@@ -262,10 +300,15 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
         UpdateStatus();
         foreach (var r in _rows.Values)
         {
+            r.Relabel();
             r.ValueText = Format(r.Reading.Value, r.Reading.Kind);
             r.KindText = Strings.T("Kind." + r.Reading.Kind, Loc.Instance.Lang);
         }
-        if (Selected is not null) SelectedUnit = Unit(Selected.Reading.Kind, Loc.Instance.Lang);
+        if (Selected is not null)
+        {
+            SelectedUnit = Unit(Selected.Reading.Kind, Loc.Instance.Lang);
+            SelectedTitle = TitleOf(Selected);
+        }
     }
 
     public void Dispose()

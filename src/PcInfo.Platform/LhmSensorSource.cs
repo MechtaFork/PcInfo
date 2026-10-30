@@ -14,10 +14,13 @@ public sealed class LhmSensorSource : ISensorSource
 {
     private readonly Computer _computer;
     private readonly object _gate = new();
+    private readonly WindowsCpuClock _cpuClock = new();
+    private readonly bool _isAdmin;
     private bool _disposed;
 
     public LhmSensorSource(bool isAdmin)
     {
+        _isAdmin = isAdmin;
         _computer = new Computer
         {
             IsCpuEnabled = true,
@@ -64,17 +67,18 @@ public sealed class LhmSensorSource : ISensorSource
 
     public IReadOnlyList<SensorReading> Read()
     {
-        var list = new List<SensorReading>();
-        if (!Status.Started) return list;
+        var list = new List<SensorReading?>();
+        double? cpuMhz;
         lock (_gate)
         {
-            if (_disposed) return list;
-            foreach (var hw in _computer.Hardware) Collect(hw, null, list);
+            if (_disposed) return Array.Empty<SensorReading>();
+            if (Status.Started) foreach (var hw in _computer.Hardware) Collect(hw, null, list);
+            cpuMhz = _cpuClock.ReadMhz();
         }
-        return list;
+        return SensorFrame.Normalize(list, _isAdmin, cpuMhz);
     }
 
-    private static void Collect(IHardware hw, IHardware? parent, List<SensorReading> list)
+    private static void Collect(IHardware hw, IHardware? parent, List<SensorReading?> list)
     {
         try { hw.Update(); }
         catch { return; }
@@ -84,10 +88,9 @@ public sealed class LhmSensorSource : ISensorSource
         foreach (var s in hw.Sensors)
         {
             var sk = Kind(s.SensorType);
-            if (sk is null || SensorRules.IsThreshold(s.Name)) continue;   // пороги из паспорта диска - не показания
-            double? v = s.Value is { } f && float.IsFinite(f) ? f : null;
-            // Без прав библиотека отдаёт температуру 0 - это «нет данных», а не 0 °C.
-            if (sk == SensorKind.Temperature && v <= 0) v = null;
+            if (sk is null) continue;
+            // Пороги, нули без прав, одинаковые коды и имена - правила SensorFrame.Normalize (законы SensorFrameLaws).
+            double? v = s.Value is { } f ? f : null;
             list.Add(new SensorReading(s.Identifier.ToString(), device, kind, parent is null ? s.Name : $"{hw.Name}: {s.Name}", sk.Value, v));
         }
         foreach (var sub in hw.SubHardware) Collect(sub, top, list);
@@ -121,6 +124,7 @@ public sealed class LhmSensorSource : ISensorSource
             _disposed = true;
             try { _computer.Close(); }
             catch { /* закрытие библиотеки не должно ронять выход из программы */ }
+            _cpuClock.Dispose();
         }
     }
 }

@@ -24,7 +24,8 @@ public static class InfoSections
                 (T("Row.Vendor"), c.Manufacturer),
                 (T("Row.Cores"), c.Cores is null && c.Threads is null ? null : $"{Num(c.Cores)} / {Num(c.Threads)}"),
                 (T("Row.MaxClock"), c.MaxClockMhz is null ? null : Units.Mhz(c.MaxClockMhz, lang)),
-                (T("Row.CurClock"), c.CurrentClockMhz is null ? null : Units.Mhz(c.CurrentClockMhz, lang)),
+                // «Текущая частота» Win32_Processor у AMD всегда равна базовой - не показываем (ревью 30.10, В1);
+                // живая частота - на страницах «Обзор» и «Датчики».
                 (T("Row.Cache"), c.L2CacheKb is null && c.L3CacheKb is null ? null
                     : $"{Units.Bytes(c.L2CacheKb * 1024, lang)} / {Units.Bytes(c.L3CacheKb * 1024, lang)}"),
                 (T("Row.Socket"), c.Socket))))),
@@ -49,8 +50,8 @@ public static class InfoSections
                 (T("Row.Wear"), d.Smart?.WearPercent is null ? null : Units.Percent(d.Smart.WearPercent, lang)),
                 (T("Row.PowerOn"), d.Smart?.PowerOnHours is null ? null : Units.Hours(d.Smart.PowerOnHours, lang)),
                 (T("Row.Errors"), d.Smart is null || (d.Smart.ReadErrors is null && d.Smart.WriteErrors is null) ? null
-                    : $"{Num(d.Smart.ReadErrors)} / {Num(d.Smart.WriteErrors)}"),
-                (T("Row.Smart"), d.SmartNeedsAdmin ? T("Note.NeedsAdmin") : null)),
+                    : $"{Num(d.Smart.ReadErrors)} / {Num(d.Smart.WriteErrors)}")),
+                // «SMART: нужен запуск от администратора» уже стоит пометкой раздела - строкой не повторяем (В2).
                 d.Media == DiskMedia.Unknown ? d.Bus : MediaName(d.Media, lang)))),
 
             Section(HardwareCollector.Sections.Board, s, lang, BoardGroups(s.Board, lang)),
