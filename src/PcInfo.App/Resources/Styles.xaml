@@ -184,6 +184,15 @@
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/>
                         </Trigger>
+                        <!-- Узкое окно: навигация строкой - указатель снизу, а не полоской слева (она читалась как
+                             разделитель «|» после соседнего пункта, ревью 30.10, В5). -->
+                        <DataTrigger Binding="{Binding Orientation, RelativeSource={RelativeSource AncestorType=WrapPanel}}" Value="Horizontal">
+                            <Setter TargetName="Bar" Property="Width" Value="Auto"/>
+                            <Setter TargetName="Bar" Property="Height" Value="3"/>
+                            <Setter TargetName="Bar" Property="HorizontalAlignment" Value="Stretch"/>
+                            <Setter TargetName="Bar" Property="VerticalAlignment" Value="Bottom"/>
+                            <Setter TargetName="Bar" Property="Margin" Value="12,0,12,2"/>
+                        </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

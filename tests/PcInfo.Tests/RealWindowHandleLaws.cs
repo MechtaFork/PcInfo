@@ -1,0 +1,46 @@
+using System.Diagnostics;
+using PcInfo.App;
+using PcInfo.App.ViewModels;
+using PcInfo.Core.Settings;
+using PcInfo.Tests.Support;
+using Xunit;
+
+namespace PcInfo.Tests;
+
+/// <summary>
+/// Ревью 30.10, В10: «хэндлы ядра ползут на 2-3 за окно» с настоящими источниками. Проба показала прогрев пула
+/// потоков (первые 5-6 окон), дальше ровно. Закон: 16 окон с настоящими LHM, WMI, USB и портами - после прогрева
+/// хэндлы и потоки не растут. Идёт вместе с настоящими запусками (Kind=Launch), не в покрытии CI.
+/// </summary>
+[Collection("wpf")]
+public class RealWindowHandleLaws
+{
+    [Fact]
+    [Trait("Kind", "Launch")]
+    public void Шестнадцать_окон_с_настоящими_источниками_хэндлы_не_растут()
+    {
+        var list = new List<string>();
+        var handles = new List<int>();
+        for (var i = 0; i < 16; i++)
+        {
+            MainWindow? w = null;
+            WpfRunner.Run(() =>
+            {
+                var vm = new MainViewModel(RealServices.Create("PcInfo.exe"), AppSettings.Default);
+                w = new MainWindow(vm, persistPlacement: false);
+                vm.Sensors.Start();
+                _ = vm.Hardware.LoadAsync();
+                _ = vm.Ports.RefreshAsync();
+            });
+            var sw = Stopwatch.StartNew();
+            while (sw.Elapsed.TotalSeconds < 20 && !WpfRunner.Invoke(() => w!.ViewModel.Hardware.Snapshot is not null && w.ViewModel.Ports.Loaded && w.ViewModel.Sensors.History.SeriesCount > 0))
+                Thread.Sleep(100);
+            WpfRunner.Run(() => w!.Close());
+            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            using var p = Process.GetCurrentProcess();
+            list.Add($"{p.HandleCount}/{p.Threads.Count}/{ThreadPool.ThreadCount}");
+            handles.Add(p.HandleCount);
+        }
+        Assert.True(handles[^1] - handles[5] <= 6, "хэндлы/потоки/пул: " + string.Join(", ", list));
+    }
+}

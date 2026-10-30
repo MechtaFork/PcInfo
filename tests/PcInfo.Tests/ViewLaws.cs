@@ -219,7 +219,7 @@ public class StabilityLaws
         var warm = samples[3];
         var last = samples[^1];
         Assert.True(last.mem - warm.mem < 25L << 20, $"память выросла на {(last.mem - warm.mem) >> 20} МБ: {string.Join(", ", samples.Select(s => s.mem >> 20))}");
-        Assert.True(last.handles - warm.handles < 60, $"хэндлы: {string.Join(", ", samples.Select(s => s.handles))}");
+        Assert.True(last.handles - warm.handles <= 10, $"хэндлы: {string.Join(", ", samples.Select(s => s.handles))}");
     }
 
     [Fact]
