@@ -22,6 +22,6 @@ public static class RealServices
             new UsbSource(),
             new BenchFileSystem(),
             Admin,
-            exePath) { FreeMemory = MemoryStatus.FreeBytes, Stats = () => new SystemStatsSource(), BenchHistoryPath = PcInfo.Core.Bench.BenchHistory.DefaultPath() };
+            exePath) { FreeMemory = MemoryStatus.FreeBytes, Stats = () => new SystemStatsSource(), BenchHistoryPath = PcInfo.Core.Bench.BenchHistory.DefaultPath(), Gpu = new D3D11Bench() };
     }
 }

@@ -49,6 +49,9 @@ public sealed record AppServices(
     /// <summary>Файл истории прогонов тестов (null - история только в памяти: законы и кадры).</summary>
     public string? BenchHistoryPath { get; init; }
 
+    /// <summary>Тест видеокарты DirectX 11 (null - видеокарты нет: понятное сообщение).</summary>
+    public PcInfo.Core.Gpu.IGpuBench? Gpu { get; init; }
+
     /// <summary>Папка Windows (по ней узнаётся системный диск для предупреждения теста диска).</summary>
     public string SystemFolder { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
 }

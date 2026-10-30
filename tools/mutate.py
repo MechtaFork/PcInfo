@@ -102,6 +102,24 @@ MUTANTS = [
     (CORE + "Bench/BoundedSeries.cs", "if (_points.Count <= Capacity) return;", "return;", "StressVmLaws", "ряд стресса без предела"),
     ("src/PcInfo.App/ViewModels/StressViewModel.cs", "        _sensors.SetFastPolling(true);", "", "StressVmLaws", "датчики не раз в 0,5 с"),
     ("src/PcInfo.App/ViewModels/StressViewModel.cs", "var previous = _history.Last(record.TestId);", "BenchRecord? previous = null;", "StressVmLaws", "нет сравнения с прошлым"),
+    # Этап 7
+    (CORE + "Bench/CpuScore.cs", "? units / seconds / referencePerSecond * 1000", "? units * seconds / referencePerSecond * 1000", "Stage7Laws", "балл растёт со временем"),
+    (CORE + "Bench/CpuScore.cs", "return (med, med > 0 ? (sorted[^1] - sorted[0]) / med * 100 : 0);", "return (sorted[0], med > 0 ? (sorted[^1] - sorted[0]) / med * 100 : 0);", "Stage7Laws", "балл - худший, а не медиана"),
+    (CORE + "Bench/CpuScore.cs", "return v.Count == 0 ? 0 : Math.Exp(v.Average(Math.Log));", "return v.Count == 0 ? 0 : v.Sum();", "Stage7Laws", "общий балл - сумма"),
+    (CORE + "Bench/CacheBench.cs", "if (freeBytes is { } free) ram = Math.Min(ram, free - MemoryPlan.Reserve);", "", "Stage7Laws", "память кэш-теста больше свободной"),
+    (CORE + "Bench/CacheBench.cs", "            if (b <= prev) return;", "", "Stage7Laws", "уровни кэша не по росту"),
+    (CORE + "Bench/CacheBench.cs", "var b = Math.Min(want, cap) / 8 * 8;", "var b = want / 8 * 8;", "Stage7Laws", "стабильность берёт больше свободной"),
+    (CORE + "Bench/CacheBench.cs", "for (var i = 0; i < s.Length; i++) if (s[i] != Pattern(pass, start + i)) e++;", "for (var i = 1; i < s.Length; i++) if (s[i] != Pattern(pass, start + i)) e++;", "Stage7Laws", "первая ячейка куска не проверяется"),
+    (CORE + "Bench/CacheBench.cs", "            if (!double.IsFinite(d) || d <= thresholdSeconds) continue;", "            if (!double.IsFinite(d) || d < 0) continue;", "Stage7Laws", "каждый шаг - простой"),
+    (CORE + "Bench/Bench.cs", "            var (rr32, rr32Ops) = Batched(file, o, slots, rnd, clock, ct, progress, \"Tests.RndReadQ32\", write: false);", "            var (rr32, rr32Ops) = Random(file, o, slots, rnd, clock, ct, progress, \"Tests.RndReadQ32\", write: false);", "Stage7Laws", "очередь 32 как по одному"),
+    ("src/PcInfo.App/ViewModels/PerfViewModel.cs", "if (StabilityCap is { } cap) bytes = Math.Min(bytes, cap);", "", "PerfVmLaws", "предел проверки стабильности"),
+    ("src/PcInfo.App/ViewModels/PerfViewModel.cs", "new InfoRow(\"DPC\", Strings.T(admin ? \"Lat.DpcLater\" : \"Lat.DpcAdmin\", lang)),", "new InfoRow(\"DPC\", Strings.T(\"Lat.DpcLater\", lang)),", "PerfVmLaws", "DPC без прав без пометки"),
+    # Этап 8
+    (CORE + "Gpu/Gpu.cs", ".Take(Math.Max(1, (int)Math.Ceiling(v.Count * 0.01)))", ".Take(Math.Max(1, (int)Math.Ceiling(v.Count * 0.5)))", "GpuLaws", "«1 % низких» по половине кадров"),
+    ("src/PcInfo.Platform/D3D11Bench.cs", "v = mad(v, pa, pb);", "v = mad(v, pb, pa);", "GpuLaws", "шейдер считает не то"),
+    ("src/PcInfo.App/ViewModels/GpuViewModel.cs", "var real = list.Where(a => !a.IsSoftware).ToList();", "var real = list.ToList();", "GpuVmLaws", "WARP в списке видеокарт"),
+    ("src/PcInfo.App/ViewModels/GpuViewModel.cs", "new InfoRow(\"FP64\", r.Fp64Gflops is { } d ? G(d) : Strings.T(\"Gpu.NoFp64\", lang)),", "new InfoRow(\"FP64\", G(r.Fp64Gflops ?? 0)),", "GpuVmLaws", "FP64 «0» вместо «не поддерживается»"),
+    ("src/PcInfo.App/ViewModels/GpuViewModel.cs", "ThrottleAnalyzer.Analyze(_clock.Points, _temp.Points, _power.Points, limit)", "ThrottleAnalyzer.Analyze(_temp.Points, _temp.Points, _power.Points, limit)", "GpuVmLaws", "троттлинг видеокарты не по частоте"),
 ]
 
 

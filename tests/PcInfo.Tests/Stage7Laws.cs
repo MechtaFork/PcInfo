@@ -127,6 +127,9 @@ public class Stage7Laws
             var planted = new HashSet<(int, long)>();
             var res = MemStability.Run(64L << 20, 3, null, CancellationToken.None, (pass, chunk, start) =>
             {
+                // Края куска - всегда: первая и последняя ячейка (мутант «первая не проверяется» выживал на случайных).
+                foreach (var edge in new[] { 0, chunk.Length - 1 })
+                    if (planted.Add((pass, start + edge))) chunk[edge] ^= 1L << (pass + 3);
                 for (var k = r.Next(0, 6); k > 0; k--)
                 {
                     var j = r.Next(chunk.Length);

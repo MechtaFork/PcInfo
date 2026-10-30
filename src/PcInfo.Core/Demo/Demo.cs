@@ -62,6 +62,52 @@ public sealed class DemoSensorSource : ISensorSource
     public void Dispose() => Disposed = true;
 }
 
+/// <summary>
+/// Поддельная видеокарта для законов и кадров: кадры по 2 мс (сцена 1 - 3 мс, 2 - 4 мс), вычисления - постоянные
+/// числа, FP64 - по желанию. Стресс идёт, пока не отменят (кадры с паузой 1 мс, чтобы не жечь процессор).
+/// </summary>
+public sealed class FakeGpuBench : PcInfo.Core.Gpu.IGpuBench
+{
+    public bool HasFp64 { get; set; } = true;
+    public bool NoAdapters { get; set; }
+    public int Renders { get; private set; }
+
+    public IReadOnlyList<PcInfo.Core.Gpu.GpuAdapterInfo> Adapters() => NoAdapters
+        ? Array.Empty<PcInfo.Core.Gpu.GpuAdapterInfo>()
+        : new[]
+        {
+            new PcInfo.Core.Gpu.GpuAdapterInfo(0, "NVIDIA GeForce RTX 5060 Ti", 8L << 30, false),
+            new PcInfo.Core.Gpu.GpuAdapterInfo(1, "Microsoft Basic Render Driver", 0, true),
+        };
+
+    public IReadOnlyList<double> RenderScene(int adapter, int scene, double seconds, CancellationToken ct, Action<double>? onFrame = null, int load = 1)
+    {
+        if (adapter > 1) throw new PcInfo.Core.Gpu.GpuUnavailableException("adapter " + adapter);
+        Renders++;
+        var ms = 2.0 + scene;
+        var frames = new List<double>();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var n = seconds >= 1e6 ? int.MaxValue : (int)Math.Max(3, seconds * 1000 / ms);
+        for (var i = 0; i < n; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (seconds >= 1e6 || load > 1) Thread.Sleep(1);
+            if (frames.Count < 100_000) frames.Add(ms * (i % 100 == 99 ? 3 : 1));
+            onFrame?.Invoke(ms);
+            if (seconds < 1e6 && load > 1 && sw.Elapsed.TotalSeconds >= seconds) break;
+        }
+        return frames;
+    }
+
+    public PcInfo.Core.Gpu.GpuComputeResult Compute(int adapter, double secondsPerTest, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return new PcInfo.Core.Gpu.GpuComputeResult(22700, HasFp64 ? 272 : null, 140);
+    }
+
+    public float[] ComputeCheck(int adapter, float[] x, float a, float b, int iterations) => PcInfo.Core.Gpu.GpuMath.CpuCheck(x, a, b, iterations);
+}
+
 /// <summary>Поддельные счётчики Windows для «Обзора»: память 32 ГБ, два диска, сеть - детерминированно по шагу.</summary>
 public sealed class DemoSystemStats : PcInfo.Core.Overview.ISystemStatsSource
 {

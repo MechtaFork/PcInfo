@@ -75,6 +75,9 @@ public sealed partial class TestsViewModel : ObservableObject
     /// <summary>Счёт, кэш и память, стабильность, задержки (этап 7).</summary>
     public PerfViewModel? Perf { get; set; }
 
+    /// <summary>Видеокарта: 3D-счёт, вычисления, стресс (этап 8).</summary>
+    public GpuViewModel? Gpu { get; set; }
+
     public DiskResult? LastDisk { get; private set; }
     public MemResult? LastMem { get; private set; }
 
