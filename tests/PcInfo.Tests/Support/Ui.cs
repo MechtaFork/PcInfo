@@ -31,7 +31,7 @@ internal sealed class UiHarness
 
     public static AppServices Services(HardwareSources hw, DemoSensorSource? sensors = null) =>
         new(() => hw, () => sensors ?? new DemoSensorSource(5), new DemoPortSource(), new DemoPortSource(), new DemoUsbSource(),
-            new FakeBenchFileSystem(), () => false, "PcInfo.exe") { LiveSensors = false };
+            new FakeBenchFileSystem(), () => false, "PcInfo.exe") { LiveSensors = false, Stats = () => new DemoSystemStats() };
 
     /// <summary>Собрать окно и наполнить все страницы (вызывать на WPF-потоке).</summary>
     public UiHarness(HardwareSources? hw = null, AppSettings? settings = null, Func<DateTime>? wallClock = null)

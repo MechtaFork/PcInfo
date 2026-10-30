@@ -62,6 +62,28 @@ public sealed class DemoSensorSource : ISensorSource
     public void Dispose() => Disposed = true;
 }
 
+/// <summary>Поддельные счётчики Windows для «Обзора»: память 32 ГБ, два диска, сеть - детерминированно по шагу.</summary>
+public sealed class DemoSystemStats : PcInfo.Core.Overview.ISystemStatsSource
+{
+    private int _tick;
+    public bool Disposed { get; private set; }
+
+    public PcInfo.Core.Overview.SystemStats Read()
+    {
+        _tick++;
+        var wave = Math.Sin(_tick / 9.0);
+        return new PcInfo.Core.Overview.SystemStats(32L << 30, (long)((19.5 + 1.5 * wave) * (1L << 30)),
+            new[]
+            {
+                new PcInfo.Core.Overview.DiskStat("0", "0 (C:)", 6 + 5 * Math.Abs(wave), 512L << 30, 954L << 30, 2e6 + 1e6 * wave, 4e6),
+                new PcInfo.Core.Overview.DiskStat("1", "1 (D:)", 1, 1200L << 30, 1863L << 30, 0, 0),
+            },
+            new[] { new PcInfo.Core.Overview.NetStat("eth0", "Ethernet", 120e3 + 80e3 * wave, 35e3, 1_000_000_000 / 8) });
+    }
+
+    public void Dispose() => Disposed = true;
+}
+
 /// <summary>Сборка двоичных таблиц IP Helper (для поддельного источника и законов разбора).</summary>
 public static class IpTableWriter
 {

@@ -103,6 +103,9 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
 
     public event Action<OverheatAlert>? Alert;
 
+    /// <summary>Кадр применён (по нему живёт «Обзор»: один опрос датчиков на оба окна).</summary>
+    public event Action<double, IReadOnlyList<SensorReading>>? Applied;
+
     private static string Fmt(double v) => v.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
 
     public void Start()
@@ -203,6 +206,7 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
             Choose(better); // сам выбранный по умолчанию датчик молчит (без прав) - берём тот, у которого есть данные
         else
             SelectedPoints = Selected.Points;
+        Applied?.Invoke(t, readings);
     }
 
     /// <summary>
@@ -279,6 +283,7 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
         SensorKind.Clock => lang == Lang.Ru ? "МГц" : "MHz",
         SensorKind.Fan => lang == Lang.Ru ? "об/мин" : "RPM",
         SensorKind.Power => lang == Lang.Ru ? "Вт" : "W",
+        SensorKind.Data => lang == Lang.Ru ? "МБ" : "MB",
         _ => "",
     };
 
@@ -286,6 +291,7 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
     {
         if (v is not { } x || !double.IsFinite(x)) return "-";
         var lang = Loc.Instance.Lang;
+        if (k == SensorKind.Data) return Units.Bytes((long)Math.Round(Math.Max(0, x) * 1024 * 1024), lang);
         var digits = k is SensorKind.Power or SensorKind.Other ? 1 : 0;
         var u = Unit(k, lang);
         return Units.Number(x, digits, lang) + (u.Length > 0 ? (k == SensorKind.Load ? " %" : " " + u) : "");

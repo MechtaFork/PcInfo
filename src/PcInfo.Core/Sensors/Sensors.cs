@@ -1,6 +1,7 @@
 namespace PcInfo.Core.Sensors;
 
-public enum SensorKind { Temperature, Load, Clock, Fan, Power, Other }
+/// <summary>Data - объём в МБ (видеопамять: занято / всего).</summary>
+public enum SensorKind { Temperature, Load, Clock, Fan, Power, Data, Other }
 
 public enum DeviceKind { Cpu, Gpu, Storage, Board, Memory, Other }
 

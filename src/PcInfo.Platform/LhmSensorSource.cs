@@ -91,6 +91,7 @@ public sealed class LhmSensorSource : ISensorSource
             if (sk is null) continue;
             // Пороги, нули без прав, одинаковые коды и имена - правила SensorFrame.Normalize (законы SensorFrameLaws).
             double? v = s.Value is { } f ? f : null;
+            if (s.SensorType == SensorType.Data) v *= 1024; // ГБ -> МБ, как SmallData
             list.Add(new SensorReading(s.Identifier.ToString(), device, kind, parent is null ? s.Name : $"{hw.Name}: {s.Name}", sk.Value, v));
         }
         foreach (var sub in hw.SubHardware) Collect(sub, top, list);
@@ -113,6 +114,7 @@ public sealed class LhmSensorSource : ISensorSource
         SensorType.Clock => SensorKind.Clock,
         SensorType.Fan => SensorKind.Fan,
         SensorType.Power => SensorKind.Power,
+        SensorType.SmallData or SensorType.Data => SensorKind.Data,
         _ => null,
     };
 

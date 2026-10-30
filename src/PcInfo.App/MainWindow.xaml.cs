@@ -112,6 +112,7 @@ public partial class MainWindow : Window
     /// <summary>Показать страницу (тесты зовут напрямую).</summary>
     public void ShowPage()
     {
+        OverviewPage.Visibility = _vm.Page == AppPage.Overview ? Visibility.Visible : Visibility.Collapsed;
         HardwarePage.Visibility = _vm.Page == AppPage.Hardware ? Visibility.Visible : Visibility.Collapsed;
         SensorsPage.Visibility = _vm.Page == AppPage.Sensors ? Visibility.Visible : Visibility.Collapsed;
         PortsPage.Visibility = _vm.Page == AppPage.Ports ? Visibility.Visible : Visibility.Collapsed;
@@ -121,6 +122,7 @@ public partial class MainWindow : Window
         CopyButton.Visibility = _vm.Page is AppPage.Hardware or AppPage.Ports ? Visibility.Visible : Visibility.Collapsed;
         var radio = _vm.Page switch
         {
+            AppPage.Overview => NavOverview,
             AppPage.Sensors => NavSensors,
             AppPage.Ports => NavPorts,
             AppPage.Tests => NavTests,

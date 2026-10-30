@@ -117,6 +117,9 @@ public class RawAndUnitsLaws
         Assert.Equal("2,1 ГБ/с", Units.Rate(2.1 * 1024 * 1024 * 1024, Lang.Ru));
         Assert.Equal("512 МБ/с", Units.Rate(512.0 * 1024 * 1024, Lang.Ru));
         Assert.Equal("-", Units.Rate(double.NaN, Lang.Ru));
+        Assert.Equal("34 КБ/с", Units.Rate(35e3, Lang.Ru));     // сеть: не «0 МБ/с»
+        Assert.Equal("0 KB/s", Units.Rate(0, Lang.En));
+        Assert.Equal("1 МБ/с", Units.Rate(1024 * 1024, Lang.Ru));
         Assert.Equal("1 532 ч", Units.Hours(1532, Lang.Ru));
         Assert.Equal("23,8\"", Units.Inches(Units.DiagonalInches(53, 29), Lang.Ru));
         Assert.Null(Units.DiagonalInches(0, 29));

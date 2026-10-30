@@ -82,3 +82,26 @@ public class WindowsCpuClockLaws
         }
     }
 }
+
+/// <summary>Счётчики Windows для «Обзора» на настоящем ПК, без прав.</summary>
+public class SystemStatsLaws
+{
+    [Fact]
+    public void Память_диски_и_сеть_этого_ПК()
+    {
+        using var src = new PcInfo.Platform.SystemStatsSource();
+        src.Read();
+        Thread.Sleep(300);
+        var s = src.Read();
+        Assert.True(s.MemTotal > 1L << 30 && s.MemFree > 0 && s.MemFree < s.MemTotal);
+        Assert.NotEmpty(s.Disks);
+        Assert.Contains(s.Disks, d => d.Name.Contains("C:"));
+        Assert.All(s.Disks, d => Assert.True(d.ActivePercent is null or (>= 0 and <= 100)));
+        Assert.All(s.Nets, n => Assert.True(n.RxBps is null or >= 0));
+        var items = PcInfo.Core.Overview.OverviewBuilder.Build(s, Array.Empty<PcInfo.Core.Sensors.SensorReading>(), PcInfo.Core.Lang.Ru);
+        Assert.NotNull(items.Single(i => i.Kind == PcInfo.Core.Overview.OverviewKind.Memory).Percent);
+        var dump = Environment.GetEnvironmentVariable("PCINFO_STATS_DUMP");
+        if (!string.IsNullOrEmpty(dump))
+            File.WriteAllLines(dump, items.Select(i => i.Title + " | " + PcInfo.App.ViewModels.OverviewViewModel.ShortValue(i, PcInfo.Core.Lang.Ru)));
+    }
+}

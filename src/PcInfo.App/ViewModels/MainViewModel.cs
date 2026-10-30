@@ -8,7 +8,7 @@ using PcInfo.Core.Settings;
 
 namespace PcInfo.App.ViewModels;
 
-public enum AppPage { Hardware, Sensors, Ports, Tests, Report }
+public enum AppPage { Overview, Hardware, Sensors, Ports, Tests, Report }
 
 /// <summary>Главное окно: страницы, тема, язык, права, отчёт.</summary>
 public sealed partial class MainViewModel : ObservableObject, IDisposable
@@ -23,6 +23,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _theme = ThemeCatalog.Normalize(settings.Theme);
         Hardware = new HardwareViewModel(services);
         Sensors = new SensorsViewModel(services, () => _settings, SaveSettings);
+        Overview = new OverviewViewModel(services, Sensors);
         Ports = new PortsViewModel(services);
         Tests = new TestsViewModel(services, () => _settings, SaveSettings);
         try { _isAdmin = services.IsAdmin(); }
@@ -34,6 +35,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public AppServices Services { get; }
     public HardwareViewModel Hardware { get; }
     public SensorsViewModel Sensors { get; }
+    public OverviewViewModel Overview { get; }
     public PortsViewModel Ports { get; }
     public TestsViewModel Tests { get; }
     public AppSettings Settings => _settings;
@@ -124,6 +126,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Loc.Instance.Changed -= OnLangChanged;
         Hardware.Detach();
         Ports.Detach();
+        Overview.Dispose();
         Sensors.Dispose();
     }
 }

@@ -28,6 +28,9 @@ public sealed record AppServices(
     /// <summary>Часы на стене (время выбранной точки графика); в законах и кадрах - постоянные.</summary>
     public Func<DateTime> WallClock { get; init; } = () => DateTime.Now;
 
+    /// <summary>Счётчики Windows для «Обзора» (память, диски, сеть).</summary>
+    public Func<PcInfo.Core.Overview.ISystemStatsSource> Stats { get; init; } = () => new PcInfo.Core.Overview.NoSystemStats();
+
     /// <summary>Запускать ли опрос датчиков таймером (в снимках окна - нет, кадр задаётся руками).</summary>
     public bool LiveSensors { get; init; } = true;
 

@@ -78,6 +78,8 @@ public static class Units
         if (bytesPerSecond is not { } v || !double.IsFinite(v) || v < 0) return "-";
         var mb = v / (1024 * 1024);
         if (mb >= 1024) return Number(mb / 1024, 2, lang) + (lang == Lang.Ru ? " ГБ/с" : " GB/s");
+        // Меньше мегабайта в секунду (сеть, простаивающий диск) - в килобайтах, а не «0 МБ/с».
+        if (mb < 1) return Number(v / 1024, v < 10 * 1024 ? 1 : 0, lang) + (lang == Lang.Ru ? " КБ/с" : " KB/s");
         return Number(mb, mb < 10 ? 1 : 0, lang) + (lang == Lang.Ru ? " МБ/с" : " MB/s");
     }
 

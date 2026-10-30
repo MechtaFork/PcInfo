@@ -101,6 +101,8 @@
                 </Grid.RowDefinitions>
 
                 <WrapPanel x:Name="Nav" Grid.Row="1" Orientation="Vertical" Margin="0,0,12,0">
+                    <RadioButton x:Name="NavOverview" Style="{StaticResource NavButton}" GroupName="nav" Tag="Overview" Checked="OnNav"
+                                 Content="{Binding [Nav.Overview], Source={x:Static s:Loc.Instance}}"/>
                     <RadioButton x:Name="NavHardware" Style="{StaticResource NavButton}" GroupName="nav" Tag="Hardware" Checked="OnNav"
                                  Content="{Binding [Nav.Hardware], Source={x:Static s:Loc.Instance}}"/>
                     <RadioButton x:Name="NavSensors" Style="{StaticResource NavButton}" GroupName="nav" Tag="Sensors" Checked="OnNav"
@@ -135,6 +137,7 @@
                                     Content="{Binding [Top.Copy], Source={x:Static s:Loc.Instance}}"/>
                         </StackPanel>
                     </Grid>
+                    <v:OverviewView x:Name="OverviewPage" Grid.Row="1" DataContext="{Binding Overview}" Visibility="Collapsed"/>
                     <v:HardwareView x:Name="HardwarePage" Grid.Row="1" DataContext="{Binding Hardware}"/>
                     <v:SensorsView x:Name="SensorsPage" Grid.Row="1" DataContext="{Binding Sensors}" Visibility="Collapsed"/>
                     <v:PortsView x:Name="PortsPage" Grid.Row="1" DataContext="{Binding Ports}" Visibility="Collapsed"/>
