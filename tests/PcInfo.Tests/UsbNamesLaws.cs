@@ -56,9 +56,9 @@ public class UsbNamesLaws
         foreach (var bad in new[] { null, "", "0000.0014.0000.003.000.000.000.000.000", "Port_#0000.Hub_#0001", "Port_#99999.Hub_#1", "мусор" })
             Assert.Null(UsbNames.ParseLocation(bad));
         var n = Node("USB\\A", null, "Mouse", loc: "Port_#0002.Hub_#0003", port: new UsbPortKind(true, true, true));
-        Assert.Equal("порт 2, хаб 3, порт USB 3.x, Type-C", UsbNames.PortLabel(n, Lang.Ru));
+        Assert.Equal("порт 2, хаб 3, разъём USB 3.x, Type-C", UsbNames.PortLabel(n, Lang.Ru));
         Assert.Equal("port 2, hub 3, USB 3.x port, Type-C", UsbNames.PortLabel(n, Lang.En));
-        Assert.Equal("порт USB 2.0", UsbNames.PortLabel(n with { Location = null, Port = new UsbPortKind(false, null, null) }, Lang.Ru));
+        Assert.Equal("разъём USB 2.0", UsbNames.PortLabel(n with { Location = null, Port = new UsbPortKind(false, null, null) }, Lang.Ru));
         Assert.Null(UsbNames.PortLabel(n with { Location = null, Port = null }, Lang.Ru));
         // На случайных строках разбор не падает и даёт только разумные номера.
         var r = new Random(332);
@@ -83,7 +83,7 @@ public class UsbNamesLaws
             new FreeUsbPort("hub1", 2, new UsbPortKind(true, null, true)), // повтор
             new FreeUsbPort("HUB2", 1, new UsbPortKind(null, null, null)),
         };
-        Assert.Equal("свободны: порт 2 (порт USB 3.x), порт 4 (порт USB 2.0, Type-C)", UsbNames.FreeLine(free, "HUB1", Lang.Ru));
+        Assert.Equal("свободны: порт 2 (разъём USB 3.x), порт 4 (разъём USB 2.0, Type-C)", UsbNames.FreeLine(free, "HUB1", Lang.Ru));
         Assert.Equal("free: port 1", UsbNames.FreeLine(free, "HUB2", Lang.En));
         Assert.Null(UsbNames.FreeLine(free, "HUB3", Lang.Ru));
     }
@@ -106,7 +106,12 @@ public class UsbNamesLaws
         try
         {
             vm.SetData(rows, Array.Empty<PortRow>());
-            Assert.Equal(Strings.F("Usb.Count", PcInfo.App.Services.Loc.Instance.Lang, 3), vm.UsbCount);
+            Assert.Equal(PcInfo.App.Services.Loc.Instance.Lang == Lang.Ru ? "3 устройства" : "3 devices", vm.UsbCount);
+            foreach (var (n, ru) in new[] { (1L, "1 устройство"), (2, "2 устройства"), (5, "5 устройств"), (11, "11 устройств"), (12, "12 устройств"),
+                (21, "21 устройство"), (22, "22 устройства"), (0, "0 устройств"), (111, "111 устройств"), (104, "104 устройства") })
+                Assert.Equal(ru, Units.Plural(n, Lang.Ru, "устройство", "устройства", "устройств", "device", "devices"));
+            Assert.Equal("1 device", Units.Plural(1, Lang.En, "", "", "", "device", "devices"));
+            Assert.Equal("7 devices", Units.Plural(7, Lang.En, "", "", "", "device", "devices"));
         }
         finally { vm.Detach(); }
     }

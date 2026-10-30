@@ -49,7 +49,8 @@ internal sealed class UiHarness
         var demo = new DemoSensorSource(9);
         for (var i = 0; i < 150; i++) Vm.Sensors.Apply(i, demo.Read());
         var ports = new DemoPortSource();
-        Vm.Ports.SetData(DeviceTree.Usb(new DemoUsbSource().Devices()), PortList.Listening(ports, ports, PcInfo.App.Services.Loc.Instance.Lang));
+        var usb = new DemoUsbSource();
+        Vm.Ports.SetData(DeviceTree.Usb(usb.Devices()), PortList.Listening(ports, ports, PcInfo.App.Services.Loc.Instance.Lang), usb.FreePorts());
         Vm.Tests.Folder = @"D:\Temp"; // в кадрах README - не путь с именем пользователя
         Vm.Tests.DiskRows = TestsViewModel.DiskResultRows(new DiskResult(3.1e9, 3.4e9, 210e6, 70e6, 51000, 17000), PcInfo.App.Services.Loc.Instance.Lang);
         Vm.Tests.MemRows = TestsViewModel.MemResultRows(new MemResult(18e9, 25e9, 14e9, 82.5, 1L << 30, 0), PcInfo.App.Services.Loc.Instance.Lang);

@@ -265,11 +265,21 @@ public sealed class DemoUsbSource : IUsbSource
         new DeviceNode(@"ACPI\PNP0A08\0", null, "PCI Express Root Complex", "System", null, true),
         new DeviceNode(@"PCI\VEN_1022&DEV_149C\1", @"ACPI\PNP0A08\0", "AMD USB 3.10 eXtensible Host Controller", "USB", null, true, Manufacturer: "AMD"),
         new DeviceNode(@"USB\ROOT_HUB30\1", @"PCI\VEN_1022&DEV_149C\1", "USB Root Hub (USB 3.0)", "USB", null, true),
-        new DeviceNode(@"USB\VID_046D&PID_C52B\1", @"USB\ROOT_HUB30\1", "Logitech Unifying Receiver", "USB", null, true, UsbSpeed.Full, 98, "Logitech"),
+        new DeviceNode(@"USB\VID_046D&PID_C52B\1", @"USB\ROOT_HUB30\1", "Logitech Unifying Receiver", "USB", null, true, UsbSpeed.Full, 98, "Logitech",
+            Location: "Port_#0002.Hub_#0001", Port: new UsbPortKind(true, false, true)),
         new DeviceNode(@"HID\VID_046D&PID_C52B&MI_00\1", @"USB\VID_046D&PID_C52B\1", "HID Keyboard Device", "Keyboard", null, true),
-        new DeviceNode(@"USB\VID_05E3&PID_0610\1", @"USB\ROOT_HUB30\1", "Generic USB Hub", "USB", null, true, UsbSpeed.High, 100, "Genesys Logic"),
-        new DeviceNode(@"USB\VID_0781&PID_5581\1", @"USB\VID_05E3&PID_0610\1", "SanDisk Ultra USB Device", "DiskDrive", null, true, UsbSpeed.Super, 224, "SanDisk"),
-        new DeviceNode(@"USB\VID_1532&PID_0084\1", @"USB\ROOT_HUB30\1", "Razer DeathAdder", "HIDClass", 28, true, UsbSpeed.Full, 100, "Razer"),
+        new DeviceNode(@"USB\VID_05E3&PID_0610\1", @"USB\ROOT_HUB30\1", "Generic USB Hub", "USB", null, true, UsbSpeed.High, 100, "Genesys Logic",
+            BusName: "USB2.0 HUB", Location: "Port_#0004.Hub_#0001", Port: new UsbPortKind(false, null, true)),
+        new DeviceNode(@"USB\VID_0781&PID_5581\1", @"USB\VID_05E3&PID_0610\1", "SanDisk Ultra USB Device", "DiskDrive", null, true, UsbSpeed.Super, 224, "SanDisk",
+            Location: "Port_#0001.Hub_#0003"),
+        new DeviceNode(@"USB\VID_1532&PID_0084\1", @"USB\ROOT_HUB30\1", "Razer DeathAdder", "HIDClass", 28, true, UsbSpeed.Full, 100, "Razer",
+            Location: "Port_#0003.Hub_#0001", Port: new UsbPortKind(true, true, true)),
+    };
+
+    public IReadOnlyList<FreeUsbPort> FreePorts() => new[]
+    {
+        new FreeUsbPort(@"USB\ROOT_HUB30\1", 1, new UsbPortKind(true, false, true)),
+        new FreeUsbPort(@"USB\ROOT_HUB30\1", 5, new UsbPortKind(true, true, true)),
     };
 }
 

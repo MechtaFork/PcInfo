@@ -98,7 +98,7 @@ public sealed partial class PortsViewModel : ObservableObject
         var lang = Loc.Instance.Lang;
         UsbRows = _tree.Select(r => Row(r, lang, _free)).ToList();
         UsbEmpty = Loaded && _tree.Count == 0;
-        UsbCount = Strings.F("Usb.Count", lang, DeviceTree.DeviceCount(_tree));
+        UsbCount = Units.Plural(DeviceTree.DeviceCount(_tree), lang, "устройство", "устройства", "устройств", "device", "devices");
         ApplyFilter();
     }
 

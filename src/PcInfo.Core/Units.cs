@@ -72,6 +72,15 @@ public static class Units
     public static string Percent(double? p, Lang lang) =>
         p is { } v && double.IsFinite(v) ? Number(v, 0, lang) + " %" : "-";
 
+    /// <summary>Число со словом в нужной форме: «1 устройство», «3 устройства», «5 устройств», «1 device», «2 devices».</summary>
+    public static string Plural(long n, Lang lang, string one, string few, string many, string enOne, string enMany)
+    {
+        if (lang == Lang.En) return n + " " + (n == 1 ? enOne : enMany);
+        var a = Math.Abs(n);
+        var word = a % 10 == 1 && a % 100 != 11 ? one : a % 10 is >= 2 and <= 4 && a % 100 is < 12 or > 14 ? few : many;
+        return n + " " + word;
+    }
+
     /// <summary>Скорость передачи: «512 МБ/с», «2,1 ГБ/с».</summary>
     public static string Rate(double? bytesPerSecond, Lang lang)
     {

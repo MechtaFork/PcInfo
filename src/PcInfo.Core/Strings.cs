@@ -186,8 +186,8 @@ public static class Strings
         ["Usb.Count"] = ("{0} устройств", "{0} devices"),
         ["Usb.PortHub"] = ("порт {0}, хаб {1}", "port {0}, hub {1}"),
         ["Usb.Port"] = ("порт {0}", "port {0}"),
-        ["Usb.Port.Usb3"] = ("порт USB 3.x", "USB 3.x port"),
-        ["Usb.Port.Usb2"] = ("порт USB 2.0", "USB 2.0 port"),
+        ["Usb.Port.Usb3"] = ("разъём USB 3.x", "USB 3.x port"),
+        ["Usb.Port.Usb2"] = ("разъём USB 2.0", "USB 2.0 port"),
         ["Usb.Free"] = ("свободны", "free"),
         ["Usb.WindowsName"] = ("в Windows: {0}", "in Windows: {0}"),
 
