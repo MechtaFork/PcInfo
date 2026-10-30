@@ -39,7 +39,10 @@ public class HandleLaws
         new object[] { "hardware" }, new object[] { "lhm" }, new object[] { "cpuclock" }, new object[] { "usb" }, new object[] { "ports" },
     };
 
+    // С настоящими источниками ПК (LHM открывает драйвер): идёт вместе с настоящими запусками, не в покрытии CI -
+    // после 20 открытий LHM сборщик покрытия терял счёт PcInfo.Platform.
     [Theory]
+    [Trait("Kind", "Launch")]
     [MemberData(nameof(Sources))]
     public void Источник_этого_ПК_двадцать_раз_хэндлы_не_растут(string name)
     {

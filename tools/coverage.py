@@ -3,9 +3,10 @@
     py -3.13 tools/coverage.py            # прогнать тесты с coverlet и проверить пороги
     py -3.13 tools/coverage.py --report   # только разобрать готовый coverage/coverage.cobertura.xml
 
-Ядро - PcInfo.Core, «без окон» - PcInfo.Core + PcInfo.Platform. Окно (PcInfo.App) проверяют
-законы вида по нарисованному, процент по нему не гоним. Поддельные источники (Core/Demo)
-исключены: это оснастка тестов и кадров. Итог пишется в coverage/summary.md (лежит в репо).
+Ядро - PcInfo.Core, «без окон» - PcInfo.Core + PcInfo.Platform + логика окон PcInfo.App.ViewModels (ревью 30.10, Б5:
+она тоже код без окон - выбор датчика, пороги, запуск и отмена тестов). Окна и рисование (Views, Controls, MainWindow)
+проверяют законы вида по нарисованному, процент по ним не гоним. Поддельные источники (Core/Demo) и обвязка настоящих
+источников (ViewModels/RealServices.cs) исключены. Итог пишется в coverage/summary.md (лежит в репо).
 Запуск 20 настоящих окон (Kind=Launch) здесь не гоняется - он идёт отдельным шагом.
 """
 import os
@@ -24,12 +25,12 @@ def run_tests():
     os.makedirs(os.path.join(ROOT, "coverage"), exist_ok=True)
     cmd = [
         "dotnet", "test", os.path.join(ROOT, "tests", "PcInfo.Tests"), "--nologo", "-c", "Debug",
-        "--filter", "Kind!=Launch",
+        "--filter", os.environ.get("PCINFO_COV_FILTER", "Kind!=Launch"),
         "/p:CollectCoverage=true",
         "/p:CoverletOutputFormat=cobertura",
         "/p:CoverletOutput=" + os.path.join(ROOT, "coverage") + os.sep,
-        "/p:Include=[PcInfo.Core]*%2c[PcInfo.Platform]*",
-        "/p:ExcludeByFile=**/Demo/*.cs",
+        "/p:Include=[PcInfo.Core]*%2c[PcInfo.Platform]*%2c[PcInfo]PcInfo.App.ViewModels.*",
+        "/p:ExcludeByFile=**/Demo/*.cs%2c**/RealServices.cs",
     ]
     r = subprocess.run(cmd, cwd=ROOT)
     if r.returncode != 0:
@@ -60,7 +61,8 @@ def report():
         stats[p.get("name")] = branches(p)
     core = stats.get("PcInfo.Core", (0, 0))
     plat = stats.get("PcInfo.Platform", (0, 0))
-    nowin = (core[0] + plat[0], core[1] + plat[1])
+    vms = stats.get("PcInfo", (0, 0))
+    nowin = (core[0] + plat[0] + vms[0], core[1] + plat[1] + vms[1])
 
     def pct(c):
         return 100.0 * c[0] / c[1] if c[1] else 0.0
@@ -68,7 +70,8 @@ def report():
     rows = [
         ("Ядро (PcInfo.Core)", core, CORE_MIN),
         ("Источники Windows (PcInfo.Platform)", plat, None),
-        ("Весь код без окон (Core + Platform)", nowin, NOWIN_MIN),
+        ("Логика окон (PcInfo.App.ViewModels)", vms, None),
+        ("Весь код без окон (Core + Platform + ViewModels)", nowin, NOWIN_MIN),
     ]
     lines = ["# Покрытие по ветвям", "", "Считает `tools/coverage.py` (coverlet, cobertura). Поддельные источники `Core/Demo` исключены.", "",
              "| Часть | Ветвей покрыто | Процент | Порог |", "|---|---|---|---|"]
