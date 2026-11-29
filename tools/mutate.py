@@ -127,6 +127,12 @@ MUTANTS = [
     (CORE + "Bench/FullRun.cs", "string E(string? s) => WebUtility.HtmlEncode(s ?? \"\");", "string E(string? s) => s ?? \"\";", "Stage9Laws", "HTML без экранирования"),
     ("src/PcInfo.App/ViewModels/FullRunViewModel.cs", "if (chosen.Count > 2) chosen.Where(r => r != row).OrderBy(r => r.Record.When).First().IsSelected = false;", "", "Stage9Laws", "выбрано больше двух"),
     ("src/PcInfo.App/ViewModels/FullRunViewModel.cs", "if (chosen[0].TestId != chosen[1].TestId)", "if (false)", "Stage9Laws", "сравнение разных тестов"),
+    # 29.11: сводка «Обзора» текстом для бота n8n (/pc)
+    (CORE + "Overview/OverviewText.cs", "return text.Length <= MaxLength ? text : text[..(MaxLength - 1)] + \"…\";", "return text;", "OverviewTextLaws", "сводка длиннее сообщения Telegram"),
+    (CORE + "Overview/OverviewText.cs", "parts.Add(i.TempC is null && !isAdmin ?", "parts.Add(i.TempC is null && isAdmin ?", "OverviewTextLaws", "без прав - прочерк вместо причины"),
+    (CORE + "Overview/OverviewText.cs", "if (i.Total is not null) parts.Add(L(\"видеопамять \", \"VRAM \") + Space(i, lang));", "", "OverviewTextLaws", "сводка без видеопамяти"),
+    (CORE + "Overview/OverviewText.cs", "if (lines.Count == 1) lines.Add(", "if (false) lines.Add(", "OverviewTextLaws", "пустая сводка без «нет данных»"),
+    (CORE + "Overview/OverviewText.cs", "foreach (var i in items.Where(i => i is not null))", "foreach (var i in items.Where(i => i is not null).Skip(1))", "OverviewTextLaws", "сводка теряет строку"),
 ]
 
 
