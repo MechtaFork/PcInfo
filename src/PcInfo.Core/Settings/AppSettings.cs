@@ -27,12 +27,14 @@ public static class ThemeCatalog
         new ThemeInfo("Retro95", "Ретро 95", "Retro 95", "Объёмные серые кнопки, как в Windows 95", "Bevelled grey buttons, as in Windows 95", "win95", Array.Empty<string>()),
     };
 
-    public const string DefaultId = "EmeraldGlass";
+    /// <summary>Алексей 12.12 поздно (П-698): «базовая тема должна быть mechtafork темная».</summary>
+    public const string DefaultId = "BrandDark";
 
     /// <summary>Перенос старого выбора: ключ - старое имя без учёта регистра.</summary>
     public static readonly IReadOnlyDictionary<string, string> Migrate = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         ["Glass"] = "EmeraldGlass", ["Formal"] = "BrandDark", ["Light"] = "Cotton", ["Night"] = "Oled", ["Warm"] = "Sunset",
+        ["Dark"] = "BrandDark",
     };
 
     /// <summary>Сохранённое имя -> тема: новые как есть (без учёта регистра), старые 5 - ближайшая новая, мусор - по умолчанию.</summary>

@@ -81,6 +81,7 @@ MUTANTS = [
     ("src/PcInfo.App/Resources/Styles.xaml", "RelativeSource={RelativeSource AncestorType=WrapPanel}}\" Value=\"Horizontal\">", "RelativeSource={RelativeSource AncestorType=WrapPanel}}\" Value=\"Vertical\">", "ViewReviewLaws", "полоска навигации в узком окне"),
     # П-592: 10 тем Paint Pro (задание 77) - перенос, эффекты, подача, читаемость, шрифт
     (CORE + "Settings/AppSettings.cs", '["Night"] = "Oled"', '["Night"] = "OceanGlass"', "SettingsLaws", "перенос «Ночной» не туда"),
+    (CORE + "Settings/AppSettings.cs", 'public const string DefaultId = "BrandDark";', 'public const string DefaultId = "EmeraldGlass";', "SettingsLaws", "по умолчанию снова Изумрудное стекло (П-698)"),
     (CORE + "Settings/AppSettings.cs", "var hit = All.FirstOrDefault(x => string.Equals(x.Id, t, StringComparison.OrdinalIgnoreCase));", "var hit = All.FirstOrDefault(x => string.Equals(x.Id, t, StringComparison.Ordinal));", "SettingsLaws", "имя темы с учётом регистра"),
     (CORE + "Settings/AppSettings.cs", 'case "fx": s = s with { Fx = val != "0" }; break;', "", "SettingsLaws", "выключатель эффектов не читается"),
     (CORE + "Settings/AppSettings.cs", 'new ThemeInfo("Mac84", "Макинтош 84",', 'new ThemeInfo("Mac84", "Макинтош 1984",', "SettingsLaws", "имя темы не как в выборе"),

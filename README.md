@@ -63,7 +63,7 @@ install it, it only shows whether it is installed.
 - `src/PcInfo.Platform` - real Windows sources: WMI/CIM, DXGI, registry, display modes, LibreHardwareMonitorLib,
   PDH counters (CPU clock, disks), IP Helper, Configuration Manager and USB hubs, the unbuffered file (queue depth 32
   through own handles), DirectX 11 through Vortice (rendering into a texture, no window).
-- `src/PcInfo.App` - the WPF window: the 10 Paint Pro themes (Emerald glass by default; Retro 95, Macintosh 84 and the
+- `src/PcInfo.App` - the WPF window: the 10 Paint Pro themes (MechtaFork dark by default; Retro 95, Macintosh 84 and the
   amber terminal change buttons, frames and the font, not only colours; snow and frost of Winter night and terminal
   scanlines can be switched off in the theme menu; the old theme choice moves to the closest new one), Russian and English, a narrow layout, the window
   remembers its size and place.

@@ -197,7 +197,7 @@ public class ThemeLaws
             Directory.CreateDirectory(dir);
             SettingsStore.Folder = dir;
             var file = Path.Combine(dir, "settings.txt");
-            foreach (var (old, to) in new[] { ("Glass", "EmeraldGlass"), ("Formal", "BrandDark"), ("Light", "Cotton"), ("Night", "Oled"), ("Warm", "Sunset"), ("мусор", "EmeraldGlass") })
+            foreach (var (old, to) in new[] { ("Glass", "EmeraldGlass"), ("Formal", "BrandDark"), ("Light", "Cotton"), ("Night", "Oled"), ("Warm", "Sunset"), ("Dark", "BrandDark"), ("мусор", "BrandDark") })
             {
                 File.WriteAllText(file, $"theme={old}\r\nlang=en\r\nfx=0\r\n");
                 var s = SettingsStore.LoadAndMigrate();
@@ -213,6 +213,7 @@ public class ThemeLaws
             }
             File.Delete(file);
             Assert.Equal(AppSettings.Default, SettingsStore.LoadAndMigrate());
+            Assert.Equal("BrandDark", SettingsStore.LoadAndMigrate().Theme); // первый запуск - MechtaFork тёмная (П-698)
             Assert.False(File.Exists(file), "нет файла - не создаём");
         }
         finally

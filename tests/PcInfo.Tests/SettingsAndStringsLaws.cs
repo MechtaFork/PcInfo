@@ -51,12 +51,12 @@ public class SettingsLaws
     {
         Assert.Equal(new[] { "EmeraldGlass", "Sunset", "OceanGlass", "Cotton", "BrandDark", "WinterNight", "Oled", "TermAmber", "Mac84", "Retro95" },
             ThemeCatalog.All.Select(t => t.Id).ToArray());
-        Assert.Equal("EmeraldGlass", ThemeCatalog.DefaultId);
+        Assert.Equal("BrandDark", ThemeCatalog.DefaultId); // П-698
         foreach (var (old, to) in new[] { ("Glass", "EmeraldGlass"), ("Formal", "BrandDark"), ("Light", "Cotton"), ("Night", "Oled"), ("Warm", "Sunset"),
-                     ("glass", "EmeraldGlass"), (" WARM ", "Sunset") })
+                     ("glass", "EmeraldGlass"), (" WARM ", "Sunset"), ("Dark", "BrandDark"), ("dark", "BrandDark") })
             Assert.Equal(to, ThemeCatalog.Normalize(old));
         foreach (var junk in new[] { null, "", "нет такой", "__proto__", "toString", "Glass2", "emerald-glass" })
-            Assert.Equal("EmeraldGlass", ThemeCatalog.Normalize(junk));
+            Assert.Equal("BrandDark", ThemeCatalog.Normalize(junk));
         // перенос устойчив: перенесённое имя переносится в себя же (повторный запуск ничего не меняет)
         foreach (var t in ThemeCatalog.All) Assert.Equal(t.Id, ThemeCatalog.Normalize(ThemeCatalog.Normalize(t.Id.ToLowerInvariant())));
         Assert.Equal("Изумрудное стекло", ThemeCatalog.Name("Glass", Lang.Ru));
