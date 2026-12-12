@@ -278,3 +278,24 @@ public class Stage14bLawsMore3
         finally { try { Directory.Delete(dir, true); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
     }
 }
+
+// «имя DOS 8.3 вместо настоящего»: короткое имя (пространство 2) идёт первым, настоящее - POSIX (0): берётся POSIX
+public class MftLawsMore
+{
+    [Fact]
+    public void Короткое_имя_DOS_не_берётся_даже_первым_если_есть_другое()
+    {
+        var when = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var recs = new List<MftRecord>
+        {
+            new(5, true, true, 0, new[] { new MftName(5, ".", 3) }, null, when),
+            new(40, true, false, 0, new[] { new MftName(5, "LONGNA~1.TXT", 2), new MftName(5, "long name.txt", 0) }, 10, when),
+            new(41, true, false, 0, new[] { new MftName(5, "ONLY~1.TXT", 2) }, 10, when), // только короткое - лучше, чем ничего
+        };
+        var root = MftParser.Build(recs, @"X:\");
+        var names = root.Children.Select(c => c.Name).ToList();
+        Assert.Contains("long name.txt", names);
+        Assert.DoesNotContain("LONGNA~1.TXT", names);
+        Assert.Contains("ONLY~1.TXT", names);
+    }
+}
