@@ -233,9 +233,13 @@ internal static class ViewChecks
             if (keyLike.IsMatch(t.Text)) problems.Add($"{where}: ключ вместо текста «{t.Text}»");
             // Обрезка: однострочный текст уже, чем ему нужно, или вылезает за окно.
             // DesiredSize включает поля (Margin) - их вычитаем.
-            var need = tb.DesiredSize.Width - tb.Margin.Left - tb.Margin.Right;
+            // 12.12 П-617: DesiredSize обрезается доступным местом (MeasureCore) - «Порты и устройства» в «Макинтоше 84»
+            // резался, а закон молчал; ширину текста считаем сами по шрифту.
+            var need = Math.Max(tb.DesiredSize.Width - tb.Margin.Left - tb.Margin.Right, TextWidth(tb));
             if (tb.TextWrapping == TextWrapping.NoWrap && need > tb.ActualWidth + 1 && tb.TextTrimming == TextTrimming.None)
                 problems.Add($"{where}: обрезан «{t.Text}» ({need:F0} > {tb.ActualWidth:F0})");
+            else if (tb.TextTrimming == TextTrimming.None && ClippedBy(tb, root) is { } by)
+                problems.Add($"{where}: «{t.Text}» срезан справа местом предка ({by})");
             var full = tb.TransformToAncestor(root).TransformBounds(new Rect(0, 0, tb.ActualWidth, tb.ActualHeight));
             if (full.Right > root.ActualWidth + 1) problems.Add($"{where}: «{t.Text}» за правым краем окна");
             // Контраст по нарисованному фону.
@@ -291,6 +295,35 @@ internal static class ViewChecks
                     problems.Add($"{where}: «{texts[i].Text}» наложен на «{texts[j].Text}»");
             }
         return problems;
+    }
+
+    /// <summary>
+    /// Кто из предков (до <paramref name="upTo"/> или окна прокрутки) обрезает текст справа: его место в раскладке уже
+    /// текста (StackPanel в узкой ячейке режет последние буквы, а сам текст «полный»). Нет такого - null.
+    /// </summary>
+    public static string? ClippedBy(FrameworkElement e, DependencyObject upTo)
+    {
+        for (var d = VisualTreeHelper.GetParent(e); d is not null && d != upTo; d = VisualTreeHelper.GetParent(d))
+        {
+            if (d is ScrollContentPresenter or ScrollViewer) return null;
+            if (d is not FrameworkElement p || p.ActualWidth <= 0) continue;
+            var r = e.TransformToAncestor(p).TransformBounds(new Rect(0, 0, e.ActualWidth, e.ActualHeight));
+            // элемент, которому дали меньше места, чем он просил, рисуется своего размера, но с обрезкой раскладки
+            var limit = System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(p) is { } g && !g.Bounds.IsEmpty ? g.Bounds.Right
+                : p.ClipToBounds ? p.ActualWidth : double.PositiveInfinity;
+            if (r.Right > limit + 1.5) return $"{p.GetType().Name} {limit:0} < {r.Right:0}";
+        }
+        return null;
+    }
+
+    /// <summary>Ширина текста одной строкой этим шрифтом (без ограничений раскладки) плюс внутренние поля.</summary>
+    public static double TextWidth(TextBlock tb)
+    {
+        if (tb.Inlines.Count > 1) return 0; // составной текст (Run с разным шрифтом) - не считаем
+        var ft = new FormattedText(tb.Text, System.Globalization.CultureInfo.CurrentUICulture, tb.FlowDirection,
+            new Typeface(tb.FontFamily, tb.FontStyle, tb.FontWeight, tb.FontStretch), tb.FontSize, Brushes.Black, null, TextOptions.GetTextFormattingMode(tb), 1.0);
+        // запас 2 px: разметка округляет ширину по пикселям иначе, чем FormattedText
+        return ft.WidthIncludingTrailingWhitespace + tb.Padding.Left + tb.Padding.Right - 2;
     }
 
     public static void Save(BitmapSource bmp, string name)

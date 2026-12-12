@@ -113,7 +113,7 @@
             <!-- Тело: навигация слева (в узком окне - сверху) и страница -->
             <Grid x:Name="Body" Grid.Row="1" Margin="12,4,12,12">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition x:Name="NavColumn" Width="208"/>
+                    <ColumnDefinition x:Name="NavColumn" Width="Auto" MinWidth="208"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
@@ -123,25 +123,35 @@
 
                 <WrapPanel x:Name="Nav" Grid.Row="1" Orientation="Vertical" Margin="0,0,12,0">
                     <RadioButton x:Name="NavOverview" Style="{StaticResource NavButton}" GroupName="nav" Tag="Overview" Checked="OnNav" c:NavIcon.Glyph="&#xE9D9;"
-                                 Content="{Binding [Nav.Overview], Source={x:Static s:Loc.Instance}}"/>
+                                 Content="{Binding [Nav.Overview], Source={x:Static s:Loc.Instance}}"
+                                 ToolTip="{Binding [Nav.Overview.Hint], Source={x:Static s:Loc.Instance}}"/>
                     <RadioButton x:Name="NavHardware" Style="{StaticResource NavButton}" GroupName="nav" Tag="Hardware" Checked="OnNav" c:NavIcon.Glyph="&#xE950;"
-                                 Content="{Binding [Nav.Hardware], Source={x:Static s:Loc.Instance}}"/>
+                                 Content="{Binding [Nav.Hardware], Source={x:Static s:Loc.Instance}}"
+                                 ToolTip="{Binding [Nav.Hardware.Hint], Source={x:Static s:Loc.Instance}}"/>
                     <RadioButton x:Name="NavSensors" Style="{StaticResource NavButton}" GroupName="nav" Tag="Sensors" Checked="OnNav" c:NavIcon.Glyph="&#xE9CA;"
-                                 Content="{Binding [Nav.Sensors], Source={x:Static s:Loc.Instance}}"/>
+                                 Content="{Binding [Nav.Sensors], Source={x:Static s:Loc.Instance}}"
+                                 ToolTip="{Binding [Nav.Sensors.Hint], Source={x:Static s:Loc.Instance}}"/>
                     <RadioButton x:Name="NavPorts" Style="{StaticResource NavButton}" GroupName="nav" Tag="Ports" Checked="OnNav" c:NavIcon.Glyph="&#xE88E;"
-                                 Content="{Binding [Nav.Ports], Source={x:Static s:Loc.Instance}}"/>
+                                 Content="{Binding [Nav.Ports], Source={x:Static s:Loc.Instance}}"
+                                 ToolTip="{Binding [Nav.Ports.Hint], Source={x:Static s:Loc.Instance}}"/>
                     <RadioButton x:Name="NavDisk" Style="{StaticResource NavButton}" GroupName="nav" Tag="Disk" Checked="OnNav" c:NavIcon.Glyph="&#xEDA2;"
-                                 Content="{Binding [Nav.Disk], Source={x:Static s:Loc.Instance}}"/>
+                                 Content="{Binding [Nav.Disk], Source={x:Static s:Loc.Instance}}"
+                                 ToolTip="{Binding [Nav.Disk.Hint], Source={x:Static s:Loc.Instance}}"/>
                     <RadioButton x:Name="NavTasks" Style="{StaticResource NavButton}" GroupName="nav" Tag="Tasks" Checked="OnNav" c:NavIcon.Glyph="&#xE7EF;"
-                                 Content="{Binding [Nav.Tasks], Source={x:Static s:Loc.Instance}}"/>
+                                 Content="{Binding [Nav.Tasks], Source={x:Static s:Loc.Instance}}"
+                                 ToolTip="{Binding [Nav.Tasks.Hint], Source={x:Static s:Loc.Instance}}"/>
                     <RadioButton x:Name="NavFolders" Style="{StaticResource NavButton}" GroupName="nav" Tag="Folders" Checked="OnNav" c:NavIcon.Glyph="&#xE81C;"
-                                 Content="{Binding [Nav.Folders], Source={x:Static s:Loc.Instance}}"/>
+                                 Content="{Binding [Nav.Folders], Source={x:Static s:Loc.Instance}}"
+                                 ToolTip="{Binding [Nav.Folders.Hint], Source={x:Static s:Loc.Instance}}"/>
                     <RadioButton x:Name="NavSearch" Style="{StaticResource NavButton}" GroupName="nav" Tag="Search" Checked="OnNav" c:NavIcon.Glyph="&#xE721;"
-                                 Content="{Binding [Nav.Search], Source={x:Static s:Loc.Instance}}"/>
+                                 Content="{Binding [Nav.Search], Source={x:Static s:Loc.Instance}}"
+                                 ToolTip="{Binding [Nav.Search.Hint], Source={x:Static s:Loc.Instance}}"/>
                     <RadioButton x:Name="NavTests" Style="{StaticResource NavButton}" GroupName="nav" Tag="Tests" Checked="OnNav" c:NavIcon.Glyph="&#xE945;"
-                                 Content="{Binding [Nav.Tests], Source={x:Static s:Loc.Instance}}"/>
+                                 Content="{Binding [Nav.Tests], Source={x:Static s:Loc.Instance}}"
+                                 ToolTip="{Binding [Nav.Tests.Hint], Source={x:Static s:Loc.Instance}}"/>
                     <RadioButton x:Name="NavReport" Style="{StaticResource NavButton}" GroupName="nav" Tag="Report" Checked="OnNav" c:NavIcon.Glyph="&#xE8A5;"
-                                 Content="{Binding [Nav.Report], Source={x:Static s:Loc.Instance}}"/>
+                                 Content="{Binding [Nav.Report], Source={x:Static s:Loc.Instance}}"
+                                 ToolTip="{Binding [Nav.Report.Hint], Source={x:Static s:Loc.Instance}}"/>
                 </WrapPanel>
 
                 <Grid x:Name="PageHost" Grid.Row="1" Grid.Column="1">

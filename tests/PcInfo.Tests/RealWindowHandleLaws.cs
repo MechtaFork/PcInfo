@@ -37,11 +37,14 @@ public class RealWindowHandleLaws
             while (sw.Elapsed.TotalSeconds < 20 && !WpfRunner.Invoke(() => w!.ViewModel.Hardware.Snapshot is not null && w.ViewModel.Ports.Loaded && w.ViewModel.Sensors.History.SeriesCount > 0))
                 Thread.Sleep(100);
             WpfRunner.Run(() => w!.Close());
+            Thread.Sleep(300); // 12.12 q3: под нагрузкой фоновые чтения закрытого окна ещё доживали - мерили их хэндлы
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
             using var p = Process.GetCurrentProcess();
             list.Add($"{p.HandleCount}/{p.Threads.Count}/{ThreadPool.ThreadCount}");
             handles.Add(p.HandleCount);
         }
-        Assert.True(handles[^1] - handles[5] <= 6, "хэндлы/потоки/пул: " + string.Join(", ", list));
+        // утечка хэндла на окно даёт +10 за последние десять; шум соседей - отдельные всплески: меньшее из трёх последних против
+        // большего из трёх после разогрева
+        Assert.True(handles.TakeLast(3).Min() - handles.Skip(3).Take(3).Max() <= 6, "хэндлы/потоки/пул: " + string.Join(", ", list));
     }
 }

@@ -151,6 +151,11 @@
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="B" Property="Background" Value="{DynamicResource GlassBgHover}"/>
                         </Trigger>
+                        <!-- П-617: видимый фокус с клавиатуры (Tab) -->
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            <Setter TargetName="B" Property="BorderThickness" Value="1"/>
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -245,6 +250,9 @@
                         </Border>
                         <Border x:Name="Hi" BorderBrush="{DynamicResource BevelHi}" BorderThickness="1,1,0,0"/>
                         <Border x:Name="Lo" BorderBrush="{DynamicResource BevelLo}" BorderThickness="0,0,1,1"/>
+                        <!-- кольцо фокуса снаружи: размер чипа не меняется -->
+                        <Border x:Name="F" Margin="-3" BorderThickness="2" BorderBrush="{DynamicResource Accent}" CornerRadius="{DynamicResource ChipRadius}"
+                                Visibility="Collapsed" IsHitTestVisible="False"/>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -258,6 +266,10 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.5"/>
+                        </Trigger>
+                        <!-- П-617: видимый фокус с клавиатуры (Tab, стрелки) -->
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="F" Property="Visibility" Value="Visible"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -295,6 +307,11 @@
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4"/>
                         </Trigger>
+                        <!-- П-617: видимый фокус с клавиатуры -->
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            <Setter TargetName="Box" Property="BorderThickness" Value="2.5"/>
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -319,6 +336,9 @@
                         </Border>
                         <Border x:Name="Hi" BorderBrush="{DynamicResource BevelHi}" BorderThickness="1,1,0,0"/>
                         <Border x:Name="Lo" BorderBrush="{DynamicResource BevelLo}" BorderThickness="0,0,1,1"/>
+                        <!-- кольцо фокуса снаружи: размер чипа не меняется -->
+                        <Border x:Name="F" Margin="-3" BorderThickness="2" BorderBrush="{DynamicResource Accent}" CornerRadius="{DynamicResource ChipRadius}"
+                                Visibility="Collapsed" IsHitTestVisible="False"/>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -332,6 +352,10 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.5"/>
+                        </Trigger>
+                        <!-- П-617: видимый фокус с клавиатуры -->
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="F" Property="Visibility" Value="Visible"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -494,6 +518,11 @@
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="B" Property="Background" Value="{DynamicResource FlyoutHover}"/>
                             <Setter Property="Foreground" Value="{DynamicResource FlyoutHoverText}"/>
+                        </Trigger>
+                        <!-- П-617: видимый фокус с клавиатуры (стрелки в меню тем) -->
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            <Setter TargetName="B" Property="BorderThickness" Value="1"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

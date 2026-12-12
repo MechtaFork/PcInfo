@@ -70,6 +70,8 @@ public partial class MainWindow : Window
 
     public MainViewModel ViewModel => _vm;
 
+    private AppPage? _shownPage;
+
     public static bool IsCompact(double width) => width < CompactWidth;
 
     /// <summary>Узкое окно: навигация строкой сверху; широкое - колонкой слева.</summary>
@@ -88,6 +90,7 @@ public partial class MainWindow : Window
         if (compact)
         {
             NavColumn.Width = new GridLength(0);
+            NavColumn.MinWidth = 0;
             NavRow.Height = GridLength.Auto;
             Grid.SetRow(Nav, 0);
             Grid.SetColumn(Nav, 0);
@@ -98,7 +101,9 @@ public partial class MainWindow : Window
         }
         else
         {
-            NavColumn.Width = new GridLength(208);
+            // П-617: колонка по самому длинному пункту, не меньше 208 (в «Макинтоше 84» и терминале шрифт шире - «Порты и устройства» резался)
+            NavColumn.Width = GridLength.Auto;
+            NavColumn.MinWidth = 208;
             NavRow.Height = new GridLength(0);
             Grid.SetRow(Nav, 1);
             Grid.SetColumnSpan(Nav, 1);
@@ -168,6 +173,17 @@ public partial class MainWindow : Window
             _ => NavHardware,
         };
         if (radio.IsChecked != true) radio.IsChecked = true;
+        if (_shownPage != _vm.Page)
+        {
+            _shownPage = _vm.Page;
+            FrameworkElement page = _vm.Page switch
+            {
+                AppPage.Overview => OverviewPage, AppPage.Sensors => SensorsPage, AppPage.Ports => PortsPage, AppPage.Disk => DiskPage,
+                AppPage.Tasks => TasksPage, AppPage.Folders => FoldersPage, AppPage.Search => SearchPage, AppPage.Tests => TestsPage,
+                AppPage.Report => ReportPage, _ => HardwarePage,
+            };
+            Controls.PageTransition.Play(page, live: IsVisible && !_smoke);
+        }
         Relabel();
     }
 

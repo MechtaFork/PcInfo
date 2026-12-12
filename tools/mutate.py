@@ -320,6 +320,12 @@ MUTANTS = [
     (APP + 'ViewModels/SearchViewModel.cs', '        _watcher?.Dispose();\n        _watcher = null;\n        SaveIfDirty();', '        SaveIfDirty();', 'Stage14bLaws', 'наблюдатель живёт после закрытия'),
     (APP + 'Views/SearchView.xaml', 'Visibility="{Binding Compact, Converter={StaticResource BoolToCollapsedInverse}}"/>\n                    <TextBlock Style="{StaticResource Value}" FontSize="15"', '/>\n                    <TextBlock Style="{StaticResource Value}" FontSize="15"', 'Stage14bLaws', 'главная кнопка обрезана в узком окне'),
     (APP + 'Views/SearchView.xaml.cs', '        if (Vm is { } vm) vm.Compact = compact;\n', '', 'Stage14bLaws', 'узкое окно - колонки налезают'),
+    # П-617: вид и удобство
+    (APP + 'MainWindow.xaml.cs', '            NavColumn.Width = GridLength.Auto;\n            NavColumn.MinWidth = 208;\n', '            NavColumn.Width = new GridLength(208);\n', 'UiUx617Laws', 'колонка навигации режет длинный пункт'),
+    (APP + 'Controls/PageTransition.cs', 'TimeSpan.FromMilliseconds(180)', 'TimeSpan.FromMilliseconds(400)', 'UiUx617Laws', 'переход страницы 400 мс'),
+    (APP + 'Controls/PageTransition.cs', '        if (ReducedMotion())\n', '        if (false)\n', 'UiUx617Laws', 'переход при выключенной анимации'),
+    (APP + 'Resources/Styles.xaml', '<Trigger Property="IsKeyboardFocused" Value="True">\n                            <Setter TargetName="Box"', '<Trigger Property="IsMouseCaptured" Value="True">\n                            <Setter TargetName="Box"', 'UiUx617Laws', 'галочка без видимого фокуса'),
+    (APP + 'MainWindow.xaml', '\n                                 ToolTip="{Binding [Nav.Overview.Hint], Source={x:Static s:Loc.Instance}}"', '', 'UiUx617Laws', 'пункт навигации без подсказки'),
 ]
 
 
