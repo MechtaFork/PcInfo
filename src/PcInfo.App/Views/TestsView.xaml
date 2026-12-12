@@ -11,8 +11,10 @@
             <ItemsControl ItemsSource="{Binding}" ItemTemplate="{StaticResource InfoRowTemplate}" Focusable="False" Grid.IsSharedSizeScope="True"/>
         </DataTemplate>
     </UserControl.Resources>
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-        <StackPanel Margin="0,0,8,12">
+    <!-- П-701: полоса вкладок стоит у самого верха и левого края - окно прокрутки сдвинуто на 3 px наружу, а содержимое
+         на 3 px внутрь: всё на прежнем месте, но кольцу фокуса чипов (3 px наружу) есть где поместиться. -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="-3,-3,0,0">
+        <StackPanel Margin="3,3,8,12">
             <!-- Один тест за раз (этап 10): что идёт сейчас; кнопки запуска остальных тестов бледные. -->
             <Border x:Name="GateBanner" Style="{StaticResource Card}" BorderBrush="{DynamicResource Accent}"
                     Visibility="{Binding Gate.BusyText, Converter={StaticResource NullToCollapsed}}">

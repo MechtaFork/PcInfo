@@ -134,20 +134,28 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public string HelpText => Strings.T("Help." + Page, Loc.Instance.Lang);
 
+    /// <summary>П-702: клавиши справки таблицей «клавиши | что делают».</summary>
+    public IReadOnlyList<HelpKey> HelpKeys => Strings.KeyRows(Strings.T("Help.Keys", Loc.Instance.Lang));
+
+    private void RaiseHelp()
+    {
+        OnPropertyChanged(nameof(HelpTitle));
+        OnPropertyChanged(nameof(HelpText));
+        OnPropertyChanged(nameof(HelpKeys));
+    }
+
     [RelayCommand]
     public void ToggleHelp() => HelpOpen = !HelpOpen;
 
     partial void OnHelpOpenChanged(bool value)
     {
         if (!value && !_settings.HelpSeen) SaveSettings(_settings with { HelpSeen = true });
-        OnPropertyChanged(nameof(HelpTitle));
-        OnPropertyChanged(nameof(HelpText));
+        RaiseHelp();
     }
 
     partial void OnPageChanged(AppPage value)
     {
-        OnPropertyChanged(nameof(HelpTitle));
-        OnPropertyChanged(nameof(HelpText));
+        RaiseHelp();
         if (value == AppPage.Ports && !Ports.Loaded) _ = Ports.RefreshAsync();
         if (value == AppPage.Report) RebuildReport();
         if (value == AppPage.Disk && !Disk.HasResult) Disk.LoadCached();
@@ -187,6 +195,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void OnLangChanged()
     {
         OnPropertyChanged(nameof(LangCode));
+        RaiseHelp(); // П-702: открытая справка переходит на новый язык сразу, а не после закрытия
         RebuildReport();
         FullRun.RefreshCard();
     }

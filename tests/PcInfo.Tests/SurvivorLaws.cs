@@ -299,3 +299,57 @@ public class MftLawsMore
         Assert.Contains("ONLY~1.TXT", names);
     }
 }
+
+/// <summary>
+/// Выжившие 149 и 150 (D3D, сцены теста видеокарты). Закон «показ не меняет баллы на 5 %» не видел показа каждого кадра:
+/// на Warp вывод в окно дешёвый. Теперь прямо: кадров показано не больше 60 в секунду, хотя нарисовано больше. Пробный
+/// замер 13.12 на настоящих часах: под нагрузкой при Idle Warp рисует ~35 кадров в секунду - меньше 60, проверять нечего;
+/// поэтому закон ведёт цикл по своим ровным часам (235 кадров в «секунду»).
+/// Окна города: пробный замер 13.12 (160x90, моменты 0/6/12 с) - ярких точек (канал > 100) 14-18 % с окнами и 2-5 % без.
+/// </summary>
+[Collection("wpf")]
+public class Stage10bLawsMore
+{
+    [Fact]
+    public void Окно_сцены_показывает_не_чаще_60_раз_в_секунду()
+    {
+        var b = new PcInfo.Platform.D3D11Bench();
+        WpfRunner.Run(() =>
+        {
+            PcInfo.App.Views.TestsView.OffscreenScenes = true;
+            var w = PcInfo.App.Views.TestsView.OpenScene(null, false);
+            w.SetTitle("закон");
+            // ровные часы: каждый вызов +1/470 с, в цикле два вызова на кадр - 235 кадров в «секунду», показ - каждый 4-й
+            // (шаг чуть больше 1/480, чтобы сумма с ошибкой округления не делала из 4 кадров 5)
+            var t = 0.0;
+            PcInfo.Platform.D3D11Bench.ClockForTests = () => (t += 1.0 / 470) - 1.0 / 470;
+            try
+            {
+                const double seconds = 0.5;
+                var frames = b.RenderScene(PcInfo.Core.Gpu.IGpuBench.Warp, new PcInfo.Core.Gpu.SceneRequest(0, 64, 36, seconds), CancellationToken.None, null, w);
+                var cap = (int)Math.Ceiling(seconds * 60) + 2;
+                Assert.True(frames.Count >= 100, $"нарисовано {frames.Count} - часы закона не работают");
+                Assert.True(b.LastPresents <= cap, $"показано {b.LastPresents} из {frames.Count} кадров за {seconds} с (не больше {cap})");
+                Assert.True(b.LastPresents >= cap - 4, $"показано всего {b.LastPresents} из {cap} - окно почти не обновлялось");
+            }
+            finally
+            {
+                PcInfo.Platform.D3D11Bench.ClockForTests = null;
+                ((PcInfo.Core.Gpu.ISceneHost)w).Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void В_ночном_городе_горят_окна()
+    {
+        var b = new PcInfo.Platform.D3D11Bench();
+        foreach (var t in new[] { 0f, 6f, 12f })
+        {
+            var img = b.SceneFrame(PcInfo.Core.Gpu.IGpuBench.Warp, new PcInfo.Core.Gpu.SceneRequest(0, 160, 90, 0), t);
+            var bright = Enumerable.Range(0, 160 * 90).Count(i => Math.Max(img[i * 4], Math.Max(img[i * 4 + 1], img[i * 4 + 2])) > 100);
+            var share = bright / (160.0 * 90);
+            Assert.True(share >= 0.08, $"t={t}: ярких точек {share:P1} - окна домов не горят");
+        }
+    }
+}

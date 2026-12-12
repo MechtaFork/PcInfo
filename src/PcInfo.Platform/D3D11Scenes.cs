@@ -294,6 +294,18 @@ public sealed partial class D3D11Bench
 
     private const int PartBase = 2_500_000, CubeGrid = 170;
 
+    /// <summary>Сколько кадров последний <see cref="RenderScene"/> показал в окне (закон «показ не чаще 60 Гц»).</summary>
+    public int LastPresents { get; private set; }
+
+    /// <summary>
+    /// Для законов: свои часы цикла сцены (секунды от начала). Закон «показ не чаще 60 Гц» на настоящих часах зависел от
+    /// скорости Warp под нагрузкой (13.12: 62 кадра за 1,8 с при Idle - нечего проверять); с часами, которые идут ровно,
+    /// число кадров и показов известно заранее.
+    /// </summary>
+    public static Func<double>? ClockForTests { get => _clockForTests; set => _clockForTests = value; }
+
+    [ThreadStatic] private static Func<double>? _clockForTests; // только поток закона: соседние законы видеокарты идут на своих часах
+
     [StructLayout(LayoutKind.Sequential)]
     private struct FrameParams
     {
@@ -473,7 +485,8 @@ public sealed partial class D3D11Bench
         double winFrames = 0, winMs = 0, liveFps = 0, liveMs = 0;
         var showing = presenter is not null;
         var index = 0;
-        while (total.Elapsed.TotalSeconds < req.Seconds || times.Count < 3)
+        var clock = ClockForTests ?? (() => total.Elapsed.TotalSeconds);
+        while (clock() < req.Seconds || times.Count < 3)
         {
             ct.ThrowIfCancellationRequested();
             frame.Restart();
@@ -510,7 +523,7 @@ public sealed partial class D3D11Bench
             winFrames++;
             winMs += ms;
             if (winMs >= 500) { liveFps = winFrames / (winMs / 1000); liveMs = winMs / winFrames; winFrames = winMs = 0; }
-            var now = total.Elapsed.TotalSeconds;
+            var now = clock();
             if (showing && now - lastShow >= 1.0 / 60)
             {
                 lastShow = now;
@@ -518,6 +531,7 @@ public sealed partial class D3D11Bench
                 showing = presenter!.Show(srv, liveFps, liveMs);
             }
         }
+        LastPresents = presenter?.Presents ?? 0;
         return times;
     }
 

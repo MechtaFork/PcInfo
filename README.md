@@ -1,5 +1,7 @@
 # PcInfo
 
+<img src="docs/images/icon.png" width="96" align="right" alt="PcInfo icon">
+
 **Version 1.0.0, not released yet** (waiting for review). A Windows utility that shows what is inside the PC:
 graphics, processor, memory sticks, disks with SMART, motherboard, monitors and Windows; temperatures and load
 as live charts with an overheat warning; USB devices and open network ports with the program that holds each

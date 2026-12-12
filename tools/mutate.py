@@ -366,6 +366,13 @@ MUTANTS = [
     (APP + 'ViewModels/SensorsViewModel.cs', '            if (value == _settings().TrayAlerts) return;\n', '', 'Stage611bLaws', 'выключатель трея шлёт повторы'),
     ("src/PcInfo.App/MainWindow.xaml", 'Background="{Binding Swatch}" BorderBrush="{Binding SwatchBorder}"', 'BorderBrush="{Binding SwatchBorder}"', "ThemeLaws", "мини-значок темы без заливки"),
     ("src/PcInfo.App/MainWindow.xaml.cs", 'fill.GradientStops.Add(new System.Windows.Media.GradientStop(((System.Windows.Media.SolidColorBrush)d["Accent"]).Color, 0.5));', 'fill.GradientStops.Add(new System.Windows.Media.GradientStop(((System.Windows.Media.SolidColorBrush)d["AppBase"]).Color, 0.5));', "ThemeLaws", "мини-значок темы без акцента"),
+    (APP + 'Views/TestsView.xaml', 'Focusable="False" Margin="-3,-3,0,0">\n        <StackPanel Margin="3,3,8,12">', 'Focusable="False">\n        <StackPanel Margin="0,0,8,12">', 'FocusRingLaws', 'П-701 вкладки «Тестов» вплотную к краю - кольцо срезано'),
+    (APP + 'Views/TestsView.xaml', '<StackPanel Margin="3,3,8,12">', '<StackPanel Margin="0,3,8,12">', 'FocusRingLaws', 'П-701 запас под кольцо только сверху (слева срезано)'),
+    ('src/PcInfo.App/MainWindow.xaml', 'x:Name="HelpPanel" Grid.Row="1" Style="{StaticResource Flyout}" BorderBrush="{DynamicResource Accent}" BorderThickness="1.5"', 'x:Name="HelpPanel" Grid.Row="1" Style="{StaticResource Flyout}"', 'HelpCardLaws', 'П-702 справка без рамки акцента'),
+    ('src/PcInfo.App/MainWindow.xaml', '<Border x:Name="HelpMessageFrame" BorderBrush="{DynamicResource TextDim}" BorderThickness="1" Opacity="0.5"', '<Border x:Name="HelpMessageFrame" BorderBrush="{DynamicResource TextDim}" BorderThickness="1" Opacity="0.1"', 'HelpCardLaws', 'П-702 рамка сообщения бледная'),
+    ('src/PcInfo.App/ViewModels/MainViewModel.cs', '        RaiseHelp(); // П-702', '        // П-702', 'HelpCardLaws', 'П-702 справка не переводится при смене языка'),
+    ('src/PcInfo.Core/Strings.cs', 'rows.Add(dash > 0 ? new HelpKey(item[..dash].Trim(), item[(dash + 3)..].Trim()) : new HelpKey("", item));', 'rows.Add(dash > 0 ? new HelpKey(item[..dash].Trim(), item[(item.LastIndexOf(" - ", StringComparison.Ordinal) + 3)..].Trim()) : new HelpKey("", item));', 'HelpCardLaws', 'П-702 описание клавиши режется по последнему «-»'),
+    ('src/PcInfo.Core/Strings.cs', '            if (item.Length == 0) continue;\n', '', 'HelpCardLaws', 'П-702 пустой пункт клавиш - пустая строка'),
 ]
 
 
