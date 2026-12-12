@@ -23,7 +23,8 @@ public partial class App : Application
         DispatcherUnhandledException += OnUnhandled;
         if (Smoke) SettingsStore.Folder = null;
 
-        var settings = SettingsStore.Load();
+        var settings = SettingsStore.LoadAndMigrate();
+        ThemeService.SetFx(settings.Fx);
         ThemeService.Apply(settings.Theme);
         var exe = Environment.ProcessPath ?? "PcInfo.exe";
         var vm = new MainViewModel(RealServices.Create(exe), settings);

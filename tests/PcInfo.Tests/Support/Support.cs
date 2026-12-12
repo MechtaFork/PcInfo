@@ -27,8 +27,8 @@ internal static class WpfRunner
                     var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                     foreach (var uri in new[]
                     {
-                        "pack://application:,,,/PcInfo;component/Resources/Themes/Glass.xaml",
-                        "pack://application:,,,/PcInfo;component/Resources/ThemeExtras/Glass.xaml",
+                        "pack://application:,,,/PcInfo;component/Resources/Themes/EmeraldGlass.xaml",
+                        "pack://application:,,,/PcInfo;component/Resources/ThemeExtras/EmeraldGlass.xaml",
                         "pack://application:,,,/PcInfo;component/Resources/Templates.xaml",
                     })
                         app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri(uri, UriKind.Absolute) });

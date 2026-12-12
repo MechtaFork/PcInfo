@@ -1,0 +1,56 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- «Ретро 95» (retro95). Пишет tools/themes/export.mjs из tools/themes/themes-10.json - руками не править.
+         Ключи одинаковые во всех темах; обращаться через DynamicResource. Overlay* - подложка над белым холстом, непрозрачная. -->
+
+    <SolidColorBrush x:Key="Accent" Color="#FF000080"/>
+    <SolidColorBrush x:Key="Accent2" Color="#FF800000"/>
+    <SolidColorBrush x:Key="AccentText" Color="#FFFFFFFF"/>
+    <LinearGradientBrush x:Key="AccentGrad" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#FF000080"/>
+        <GradientStop Offset="1" Color="#FF000080"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="TextPrimary" Color="#FF000000"/>
+    <SolidColorBrush x:Key="TextDim" Color="#FF404040"/>
+    <SolidColorBrush x:Key="MenuBg" Color="#FFC0C0C0"/>
+    <SolidColorBrush x:Key="OverlayBg" Color="#FFC0C0C0"/>
+    <SolidColorBrush x:Key="OverlayText" Color="#FF000000"/>
+    <SolidColorBrush x:Key="AppBase" Color="#FFC0C0C0"/>
+    <SolidColorBrush x:Key="GlassBg" Color="#FFC0C0C0"/>
+    <SolidColorBrush x:Key="GlassBgStrong" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="GlassBgHover" Color="#FFC0C0C0"/>
+    <SolidColorBrush x:Key="GlassBorder" Color="#FF808080"/>
+    <SolidColorBrush x:Key="GlassBorderStrong" Color="#FF808080"/>
+    <SolidColorBrush x:Key="Selection" Color="#FF000080"/>
+    <SolidColorBrush x:Key="SelectionText" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="Success" Color="#FF005C00"/>
+    <SolidColorBrush x:Key="Danger" Color="#FFA00000"/>
+    <RadialGradientBrush x:Key="Blob1">
+        <GradientStop Offset="0" Color="#00000000"/>
+        <GradientStop Offset="1" Color="#00000000"/>
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="Blob2">
+        <GradientStop Offset="0" Color="#00000000"/>
+        <GradientStop Offset="1" Color="#00000000"/>
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="Blob3">
+        <GradientStop Offset="0" Color="#00000000"/>
+        <GradientStop Offset="1" Color="#00000000"/>
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="Blob4">
+        <GradientStop Offset="0" Color="#00000000"/>
+        <GradientStop Offset="1" Color="#00000000"/>
+    </RadialGradientBrush>
+    <LinearGradientBrush x:Key="WindowBg" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#FFC0C0C0"/>
+        <GradientStop Offset="1" Color="#FFC0C0C0"/>
+    </LinearGradientBrush>
+    <FontFamily x:Key="UiFont">Tahoma, Microsoft Sans Serif</FontFamily>
+    <CornerRadius x:Key="PanelRadius">0</CornerRadius>
+    <sys:String x:Key="ThemeStyle">win95</sys:String>
+    <sys:String x:Key="ThemeFx"></sys:String>
+    <sys:Boolean x:Key="ThemeLight">True</sys:Boolean>
+</ResourceDictionary>

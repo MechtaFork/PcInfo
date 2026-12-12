@@ -29,7 +29,7 @@
             </Border>
 
             <!-- Перегрев -->
-            <Border Style="{StaticResource Card}" BorderBrush="#E5484D" BorderThickness="2"
+            <Border Style="{StaticResource Card}" BorderBrush="{DynamicResource Danger}" BorderThickness="2"
                     Visibility="{Binding AlertText, Converter={StaticResource NullToCollapsed}}">
                 <TextBlock Style="{StaticResource Value}" FontWeight="SemiBold" Text="{Binding AlertText}"/>
             </Border>
@@ -100,7 +100,7 @@
                                                     Cursor="Hand" FocusVisualStyle="{x:Null}" Margin="0,1">
                                                 <Button.Template>
                                                     <ControlTemplate TargetType="Button">
-                                                        <Border x:Name="B" Background="Transparent" CornerRadius="6" Padding="6,4" BorderThickness="1" BorderBrush="Transparent">
+                                                        <Border x:Name="B" Background="Transparent" CornerRadius="{DynamicResource NavRadius}" Padding="6,4" BorderThickness="1" BorderBrush="Transparent">
                                                             <ContentPresenter/>
                                                         </Border>
                                                         <ControlTemplate.Triggers>
@@ -111,7 +111,7 @@
                                                                 <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/>
                                                             </DataTrigger>
                                                             <DataTrigger Binding="{Binding IsHot}" Value="True">
-                                                                <Setter TargetName="B" Property="BorderBrush" Value="#E5484D"/>
+                                                                <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Danger}"/>
                                                             </DataTrigger>
                                                         </ControlTemplate.Triggers>
                                                     </ControlTemplate>
@@ -184,7 +184,7 @@
             Margin="0,0,24,16" Visibility="Collapsed" Click="OnTop"
             ToolTip="{Binding [Sensors.Top.Hint], Source={x:Static s:Loc.Instance}}">
         <StackPanel Orientation="Horizontal">
-            <TextBlock Text="&#xE74A;" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Foreground="White"/>
+            <TextBlock Text="&#xE74A;" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center"/>
             <TextBlock Text="{Binding [Sensors.Top], Source={x:Static s:Loc.Instance}}" Margin="6,0,0,0" VerticalAlignment="Center"/>
         </StackPanel>
     </Button>

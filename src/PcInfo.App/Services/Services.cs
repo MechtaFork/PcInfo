@@ -38,10 +38,23 @@ public sealed class Loc : INotifyPropertyChanged
     public event Action? Changed;
 }
 
-/// <summary>Подмена словаря темы (как ThemeService Paint Pro и Calc Pro).</summary>
+/// <summary>
+/// Подмена словаря темы (как ThemeService Paint Pro и Calc Pro): словарь темы [0] (копия выгрузки Paint) и словарь добавок
+/// PcInfo [1] (карточки, кнопки, подача) подменяются по пути; разметка берёт ключи через DynamicResource. Эффекты темы
+/// (снег, иней, развёртка) рисует слой FxLayer окна; выключатель один, хранится в настройках (fx=).
+/// </summary>
 public static class ThemeService
 {
     public static string Current { get; private set; } = ThemeCatalog.DefaultId;
+
+    /// <summary>Эффекты темы включены.</summary>
+    public static bool FxEnabled { get; private set; } = true;
+
+    /// <summary>Смена темы или эффектов: окно перестраивает слой эффектов.</summary>
+    public static event Action? Changed;
+
+    /// <summary>Эффекты текущей темы, если включены (иначе пусто).</summary>
+    public static IReadOnlyList<string> ActiveFx => FxEnabled ? ThemeCatalog.Get(Current).Fx : Array.Empty<string>();
 
     /// <summary>Словарь темы (копия Paint) и словарь добавок программы подменяются по пути.</summary>
     private static void Replace(System.Collections.ObjectModel.Collection<ResourceDictionary> merged, string folder, string theme, int insertAt)
@@ -66,7 +79,15 @@ public static class ThemeService
             Replace(app.Resources.MergedDictionaries, "/ThemeExtras/", theme, 1);
         }
         Current = theme;
+        Changed?.Invoke();
         return theme;
+    }
+
+    public static bool SetFx(bool on)
+    {
+        FxEnabled = on;
+        Changed?.Invoke();
+        return on;
     }
 }
 
@@ -90,6 +111,22 @@ public static class SettingsStore
     }
 
     public static void Save(AppSettings s) => Write("settings.txt", s.Format());
+
+    /// <summary>
+    /// Настройки при запуске: прочитать и, если в файле было не то, что получилось после разбора (старое имя темы
+    /// «Glass» -> «EmeraldGlass», мусор), сразу пересохранить - перенос делается один раз (закон 3 задания 77).
+    /// </summary>
+    public static AppSettings LoadAndMigrate()
+    {
+        var path = FilePath("settings.txt");
+        if (path is null) return AppSettings.Default;
+        string? raw;
+        try { raw = File.Exists(path) ? File.ReadAllText(path) : null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return AppSettings.Default; }
+        var s = AppSettings.Parse(raw);
+        if (raw is not null && raw.ReplaceLineEndings("\n") != s.Format()) Save(s);
+        return s;
+    }
 
     public static WindowPlacement.Placement? LoadWindow()
     {

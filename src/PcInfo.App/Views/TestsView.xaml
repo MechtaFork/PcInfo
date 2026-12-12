@@ -363,7 +363,7 @@
                                         Cursor="Hand" FocusVisualStyle="{x:Null}" Margin="0,1">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
-                                            <Border x:Name="B" Background="Transparent" CornerRadius="6" Padding="6,4" BorderThickness="1" BorderBrush="Transparent">
+                                            <Border x:Name="B" Background="Transparent" CornerRadius="{DynamicResource NavRadius}" Padding="6,4" BorderThickness="1" BorderBrush="Transparent">
                                                 <ContentPresenter/>
                                             </Border>
                                             <ControlTemplate.Triggers>

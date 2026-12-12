@@ -31,8 +31,19 @@ public partial class MainWindow : Window
         Root.DataContext = vm;
         ReportPage.DataContext = vm;
         NavHardware.IsChecked = true;
+        // Снег и иней - за карточками, но не под текстом, стоящим прямо на фоне окна (заголовок, навигация, шапка страницы).
+        FxBack.AddHole(TitleBar);
+        // навигация - по пунктам, а не всей колонкой: иначе под пустой колонкой иней обрывался ровной полосой
+        foreach (var r in Nav.Children.OfType<RadioButton>()) FxBack.AddHole(r);
+        FxBack.AddHole(PageHeader);
         Relabel();
         Loc.Instance.Changed += Relabel;
+        // Подписка слабая: окна проверок не показываются и не всегда получают Closed - статическое событие не должно их держать.
+        var weak = new WeakReference<MainWindow>(this);
+        Action? onTheme = null;
+        onTheme = () => { if (weak.TryGetTarget(out var w)) w.RefreshFx(); else ThemeService.Changed -= onTheme; };
+        ThemeService.Changed += onTheme;
+        RefreshFx();
         vm.PropertyChanged += OnVmChanged;
         vm.Sensors.Alert += _ => { if (!_smoke) SystemSounds.Exclamation.Play(); };
         _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); vm.Toast = ""; };
@@ -141,8 +152,24 @@ public partial class MainWindow : Window
         AdminButton.IsEnabled = !_vm.IsAdmin;
         AdminButton.ToolTip = AdminText.Text + ". " + Strings.T("Admin.Restart.Hint", lang);
         ThemeName.Text = ThemeCatalog.Name(_vm.Theme, lang);
-        ThemeList.ItemsSource = ThemeCatalog.All.Select(t => new { t.Id, Name = ThemeCatalog.Name(t.Id, lang) }).ToList();
+        ThemeList.ItemsSource = ThemeCatalog.All.Select(t => new
+        {
+            t.Id,
+            Name = (t.Id == _vm.Theme ? "✓ " : "") + ThemeCatalog.Name(t.Id, lang),
+            Note = ThemeCatalog.Note(t.Id, lang),
+        }).ToList();
+        FxButton.Content = Strings.T(ThemeService.FxEnabled ? "Top.Fx.On" : "Top.Fx.Off", lang);
     }
+
+    /// <summary>Слои эффектов по текущей теме и выключателю (смена темы, эффектов, запуск).</summary>
+    public void RefreshFx()
+    {
+        FxBack.Set(ThemeService.ActiveFx);
+        FxFront.Set(ThemeService.ActiveFx);
+        if (FxButton is not null) FxButton.Content = Strings.T(ThemeService.FxEnabled ? "Top.Fx.On" : "Top.Fx.Off", Loc.Instance.Lang);
+    }
+
+    private void OnFxToggle(object sender, RoutedEventArgs e) => _vm.ToggleFx();
 
     private void OnThemeButton(object sender, RoutedEventArgs e) => ThemePopup.IsOpen = !ThemePopup.IsOpen;
 

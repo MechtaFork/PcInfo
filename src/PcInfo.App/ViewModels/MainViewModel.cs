@@ -21,6 +21,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _settings = settings;
         Loc.Instance.Lang = settings.Language;
         _theme = ThemeCatalog.Normalize(settings.Theme);
+        ThemeService.SetFx(settings.Fx);
         Hardware = new HardwareViewModel(services);
         Sensors = new SensorsViewModel(services, () => _settings, SaveSettings);
         Overview = new OverviewViewModel(services, Sensors);
@@ -97,6 +98,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         Theme = ThemeService.Apply(id);
         SaveSettings(_settings with { Theme = Theme });
+    }
+
+    /// <summary>Эффекты темы (снег, иней, развёртка): один выключатель на все темы, запоминается.</summary>
+    public bool FxEnabled => _settings.Fx;
+
+    [RelayCommand]
+    public void ToggleFx()
+    {
+        var on = !_settings.Fx;
+        ThemeService.SetFx(on);
+        SaveSettings(_settings with { Fx = on });
+        OnPropertyChanged(nameof(FxEnabled));
     }
 
     [RelayCommand]

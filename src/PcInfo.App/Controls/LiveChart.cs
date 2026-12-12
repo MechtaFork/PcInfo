@@ -51,6 +51,32 @@ public sealed class LiveChart : FrameworkElement
     /// <summary>Подпись выбранной точки, как она нарисована («14:03:27 · 52 °C»); не выбрана - null.</summary>
     public string? PickedLabel { get; private set; }
 
+    private static readonly List<WeakReference<LiveChart>> All = new();
+
+    /// <summary>
+    /// Графики в деревьях элементов сейчас: над ними нет развёртки терминала (FxLayer) - цвет линии здесь данные.
+    /// Слабые ссылки: закрытое окно не держит свои графики (закон «20 окон без роста памяти»).
+    /// </summary>
+    public static IEnumerable<LiveChart> Live
+    {
+        get
+        {
+            lock (All)
+            {
+                All.RemoveAll(w => !w.TryGetTarget(out var c) || VisualTreeHelper.GetParent(c) is null);
+                return All.Select(w => w.TryGetTarget(out var c) ? c : null).OfType<LiveChart>().ToList();
+            }
+        }
+    }
+
+    protected override void OnVisualParentChanged(DependencyObject oldParent)
+    {
+        base.OnVisualParentChanged(oldParent);
+        lock (All)
+            if (VisualTreeHelper.GetParent(this) is not null && !All.Any(w => w.TryGetTarget(out var c) && c == this))
+                All.Add(new WeakReference<LiveChart>(this));
+    }
+
     public LiveChart()
     {
         MouseLeftButtonDown += (_, e) =>
@@ -182,7 +208,7 @@ public sealed class LiveChart : FrameworkElement
         {
             var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
             FormattedText T(string s) => new(s, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                new Typeface("Segoe UI"), 13, lb, dpi);
+                new Typeface((FontFamily)GetValue(System.Windows.Documents.TextElement.FontFamilyProperty), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), 13, lb, dpi);
             var u = string.IsNullOrEmpty(Unit) ? "" : " " + Unit;
             dc.DrawText(T(Math.Round(hi).ToString(CultureInfo.InvariantCulture) + u), new Point(4, 2));
             dc.DrawText(T(Math.Round(lo).ToString(CultureInfo.InvariantCulture) + u), new Point(4, plotH - 19));
@@ -205,7 +231,7 @@ public sealed class LiveChart : FrameworkElement
                 var wall = WallNow == DateTime.MinValue ? DateTime.Now : WallNow;
                 PickedLabel = ChartPick.Label(p, Now, wall, PcInfo.App.ViewModels.SensorsViewModel.Format(p.Value, Kind));
                 var text = new FormattedText(PickedLabel, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                    new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 13,
+                    new Typeface((FontFamily)GetValue(System.Windows.Documents.TextElement.FontFamilyProperty), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 13,
                     (Brush)GetValue(System.Windows.Documents.TextElement.ForegroundProperty) ?? lb, dpi);
                 var bx = Math.Clamp(px + 8, 0, Math.Max(0, w - text.Width - 12));
                 if (px + 8 + text.Width + 12 > w) bx = Math.Max(0, px - 8 - text.Width - 12);

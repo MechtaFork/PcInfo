@@ -1,0 +1,57 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- «Изумрудное стекло» (emerald-glass). Пишет tools/themes/export.mjs из tools/themes/themes-10.json - руками не править.
+         Ключи одинаковые во всех темах; обращаться через DynamicResource. Overlay* - подложка над белым холстом, непрозрачная. -->
+
+    <SolidColorBrush x:Key="Accent" Color="#FF34D399"/>
+    <SolidColorBrush x:Key="Accent2" Color="#FF34C3D3"/>
+    <SolidColorBrush x:Key="AccentText" Color="#FF020A08"/>
+    <LinearGradientBrush x:Key="AccentGrad" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#FF34D399"/>
+        <GradientStop Offset="1" Color="#FF34C3D3"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="TextPrimary" Color="#FFE9FFF6"/>
+    <SolidColorBrush x:Key="TextDim" Color="#FFB6CAC3"/>
+    <SolidColorBrush x:Key="MenuBg" Color="#FF162420"/>
+    <SolidColorBrush x:Key="OverlayBg" Color="#FF162420"/>
+    <SolidColorBrush x:Key="OverlayText" Color="#FFE9FFF6"/>
+    <SolidColorBrush x:Key="AppBase" Color="#FF04140F"/>
+    <SolidColorBrush x:Key="GlassBg" Color="#12FFFFFF"/>
+    <SolidColorBrush x:Key="GlassBgStrong" Color="#19FFFFFF"/>
+    <SolidColorBrush x:Key="GlassBgHover" Color="#19FFFFFF"/>
+    <SolidColorBrush x:Key="GlassBorder" Color="#29FFFFFF"/>
+    <SolidColorBrush x:Key="GlassBorderStrong" Color="#49FFFFFF"/>
+    <SolidColorBrush x:Key="Selection" Color="#FF206049"/>
+    <SolidColorBrush x:Key="SelectionText" Color="#FFE9FFF6"/>
+    <SolidColorBrush x:Key="Success" Color="#FF5AD79F"/>
+    <SolidColorBrush x:Key="Danger" Color="#FFF4B2AE"/>
+    <RadialGradientBrush x:Key="Blob1">
+        <GradientStop Offset="0" Color="#8F10B981"/>
+        <GradientStop Offset="1" Color="#0010B981"/>
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="Blob2">
+        <GradientStop Offset="0" Color="#520EA5E9"/>
+        <GradientStop Offset="1" Color="#000EA5E9"/>
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="Blob3">
+        <GradientStop Offset="0" Color="#00000000"/>
+        <GradientStop Offset="1" Color="#00000000"/>
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="Blob4">
+        <GradientStop Offset="0" Color="#00000000"/>
+        <GradientStop Offset="1" Color="#00000000"/>
+    </RadialGradientBrush>
+    <LinearGradientBrush x:Key="WindowBg" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#FF04140F"/>
+        <GradientStop Offset="0.5" Color="#FF04140F"/>
+        <GradientStop Offset="1" Color="#FF04140F"/>
+    </LinearGradientBrush>
+    <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <CornerRadius x:Key="PanelRadius">8</CornerRadius>
+    <sys:String x:Key="ThemeStyle">modern</sys:String>
+    <sys:String x:Key="ThemeFx"></sys:String>
+    <sys:Boolean x:Key="ThemeLight">False</sys:Boolean>
+</ResourceDictionary>

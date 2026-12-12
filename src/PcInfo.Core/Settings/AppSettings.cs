@@ -2,33 +2,53 @@ using System.Globalization;
 
 namespace PcInfo.Core.Settings;
 
-/// <summary>Темы - те же пять, что в Paint Pro, в том же порядке и под теми же именами.</summary>
+/// <summary>
+/// Темы - те же 10, что в Paint Pro (выбор Алексея 11.12, П-592), в том же порядке и под теми же ключами. Цвета - словари
+/// Resources/Themes и ThemeExtras приложения (их пишет tools/themes/export.mjs репо Paint); здесь - имена, подача и эффекты.
+/// Старый выбор (Glass, Formal, Light, Night, Warm) переходит в ближайшую новую тему (решение 11.12, В-21).
+/// </summary>
 public static class ThemeCatalog
 {
-    public sealed record ThemeInfo(string Id, string Ru, string En);
+    /// <param name="Style">Подача: modern, brand, winter, crt, mac84, win95.</param>
+    /// <param name="Fx">Эффекты темы: snow, frost (зима), scan (терминал); выключаются одним выключателем.</param>
+    public sealed record ThemeInfo(string Id, string Ru, string En, string NoteRu, string NoteEn, string Style, string[] Fx);
 
     public static readonly IReadOnlyList<ThemeInfo> All = new[]
     {
-        new ThemeInfo("Glass", "Стеклянная", "Glass"),
-        new ThemeInfo("Formal", "Строгая", "Formal"),
-        new ThemeInfo("Light", "Светлая", "Light"),
-        new ThemeInfo("Night", "Ночная", "Night"),
-        new ThemeInfo("Warm", "Тёплая", "Warm"),
+        new ThemeInfo("EmeraldGlass", "Изумрудное стекло", "Emerald glass", "Зелёное стекло на тёмном, мягкий градиент", "Green glass on dark, soft gradient", "modern", Array.Empty<string>()),
+        new ThemeInfo("Sunset", "Закат", "Sunset", "Тёплое стекло: коралл и сливовый вечер", "Warm glass: coral and a plum evening", "modern", Array.Empty<string>()),
+        new ThemeInfo("OceanGlass", "Океан", "Ocean", "Синее стекло, голубой акцент", "Blue glass, light-blue accent", "modern", Array.Empty<string>()),
+        new ThemeInfo("Cotton", "Хлопок", "Cotton", "Светлая, почти без цвета, чёрный акцент", "Light, almost colourless, black accent", "modern", Array.Empty<string>()),
+        new ThemeInfo("BrandDark", "MechtaFork тёмная", "MechtaFork dark", "Цвета MechtaFork: тёмная хвоя и янтарь", "MechtaFork colours: dark pine and amber", "brand", Array.Empty<string>()),
+        new ThemeInfo("WinterNight", "Зимняя ночь", "Winter night", "Холодное стекло, снег и иней (выключаются)", "Cold glass, snow and frost (can be switched off)", "winter", new[] { "snow", "frost" }),
+        new ThemeInfo("Oled", "OLED-чёрная", "OLED black", "Чистый чёрный для тёмной комнаты и OLED", "Pure black for a dark room and OLED", "modern", Array.Empty<string>()),
+        new ThemeInfo("TermAmber", "Терминал: янтарь", "Amber terminal", "Янтарный монитор, развёртка (выключается)", "Amber monitor, scanlines (can be switched off)", "crt", new[] { "scan" }),
+        new ThemeInfo("Mac84", "Макинтош 84", "Macintosh 84", "Чёрно-белый Макинтош 1984 года", "Black and white Macintosh of 1984", "mac84", Array.Empty<string>()),
+        new ThemeInfo("Retro95", "Ретро 95", "Retro 95", "Объёмные серые кнопки, как в Windows 95", "Bevelled grey buttons, as in Windows 95", "win95", Array.Empty<string>()),
     };
 
-    public const string DefaultId = "Glass";
+    public const string DefaultId = "EmeraldGlass";
 
+    /// <summary>Перенос старого выбора: ключ - старое имя без учёта регистра.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Migrate = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Glass"] = "EmeraldGlass", ["Formal"] = "BrandDark", ["Light"] = "Cotton", ["Night"] = "Oled", ["Warm"] = "Sunset",
+    };
+
+    /// <summary>Сохранённое имя -> тема: новые как есть (без учёта регистра), старые 5 - ближайшая новая, мусор - по умолчанию.</summary>
     public static string Normalize(string? id)
     {
         var t = id?.Trim();
-        return All.FirstOrDefault(x => string.Equals(x.Id, t, StringComparison.OrdinalIgnoreCase))?.Id ?? DefaultId;
+        var hit = All.FirstOrDefault(x => string.Equals(x.Id, t, StringComparison.OrdinalIgnoreCase));
+        if (hit is not null) return hit.Id;
+        return t is not null && Migrate.TryGetValue(t, out var to) ? to : DefaultId;
     }
 
-    public static string Name(string id, Lang lang)
-    {
-        var t = All.First(x => x.Id == Normalize(id));
-        return lang == Lang.Ru ? t.Ru : t.En;
-    }
+    public static ThemeInfo Get(string? id) => All.First(x => x.Id == Normalize(id));
+
+    public static string Name(string id, Lang lang) => lang == Lang.Ru ? Get(id).Ru : Get(id).En;
+
+    public static string Note(string id, Lang lang) => lang == Lang.Ru ? Get(id).NoteRu : Get(id).NoteEn;
 }
 
 /// <summary>Пороги перегрева по типу устройства, °C.</summary>
@@ -47,7 +67,8 @@ public sealed record Thresholds(double Cpu, double Gpu, double Storage, double B
 /// «ключ=значение» по строке; неизвестные ключи и мусор пропускаются, не хватает -
 /// берётся исходное. Испорченный файл не роняет запуск (закон SettingsLaws).
 /// </summary>
-public sealed record AppSettings(string Theme, Lang Language, Thresholds Limits, string? DiskFolder, int DiskSizeMb)
+/// <param name="Fx">Эффекты темы (снег, иней, развёртка) включены; выключатель один на все темы.</param>
+public sealed record AppSettings(string Theme, Lang Language, Thresholds Limits, string? DiskFolder, int DiskSizeMb, bool Fx = true)
 {
     public static readonly int[] DiskSizes = { 64, 256, 1024, 4096 };
 
@@ -70,6 +91,7 @@ public sealed record AppSettings(string Theme, Lang Language, Thresholds Limits,
             {
                 case "theme": s = s with { Theme = ThemeCatalog.Normalize(val) }; break;
                 case "lang": s = s with { Language = Strings.ParseLang(val) }; break;
+                case "fx": s = s with { Fx = val != "0" }; break;
                 case "limit.cpu": limits = limits with { Cpu = Num(limits.Cpu) }; break;
                 case "limit.gpu": limits = limits with { Gpu = Num(limits.Gpu) }; break;
                 case "limit.storage": limits = limits with { Storage = Num(limits.Storage) }; break;
@@ -91,6 +113,7 @@ public sealed record AppSettings(string Theme, Lang Language, Thresholds Limits,
         {
             "theme=" + ThemeCatalog.Normalize(Theme),
             "lang=" + (Language == Lang.En ? "en" : "ru"),
+            "fx=" + (Fx ? "1" : "0"),
             "limit.cpu=" + N(Limits.Cpu),
             "limit.gpu=" + N(Limits.Gpu),
             "limit.storage=" + N(Limits.Storage),

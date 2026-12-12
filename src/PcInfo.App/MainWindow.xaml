@@ -3,11 +3,12 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="clr-namespace:PcInfo.App.Views"
         xmlns:s="clr-namespace:PcInfo.App.Services"
+        xmlns:c="clr-namespace:PcInfo.App.Controls"
         Title="{Binding [App.Title], Source={x:Static s:Loc.Instance}}"
         Width="1200" Height="800" MinWidth="640" MinHeight="520"
         WindowStartupLocation="CenterScreen" Icon="Assets/AppIcon.ico"
         Background="{DynamicResource AppBase}" Foreground="{DynamicResource TextPrimary}"
-        FontFamily="{StaticResource UiFont}" FontSize="14"
+        FontFamily="{DynamicResource UiFont}" FontSize="14"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="46" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
@@ -15,7 +16,7 @@
 
     <!-- Корень окна: его же раскладывают законы вида без показа окна. -->
     <Grid x:Name="Root" Background="{DynamicResource WindowBg}" ClipToBounds="True"
-          TextElement.Foreground="{DynamicResource TextPrimary}" TextElement.FontFamily="{StaticResource UiFont}"
+          TextElement.Foreground="{DynamicResource TextPrimary}" TextElement.FontFamily="{DynamicResource UiFont}"
           TextElement.FontSize="14" TextOptions.TextFormattingMode="Display">
         <!-- Цветные пятна «Стеклянной» темы (в других темах приглушены их же кистями). Без эффектов. -->
         <Canvas IsHitTestVisible="False">
@@ -24,6 +25,9 @@
             <Ellipse Width="560" Height="560" Canvas.Left="420" Canvas.Top="420" Fill="{DynamicResource Blob3}" Opacity="0.08"/>
             <Ellipse Width="460" Height="460" Canvas.Left="-120" Canvas.Top="520" Fill="{DynamicResource Blob4}" Opacity="0.07"/>
         </Canvas>
+        <!-- Узор окна (точки «Макинтоша 84»; в других темах прозрачный) и задний слой эффектов: снег и иней за карточками. -->
+        <Rectangle Fill="{DynamicResource WindowPattern}" IsHitTestVisible="False"/>
+        <c:FxLayer x:Name="FxBack"/>
 
         <Grid x:Name="Frame">
             <Grid.RowDefinitions>
@@ -32,19 +36,19 @@
             </Grid.RowDefinitions>
 
             <!-- Заголовок окна -->
-            <Grid x:Name="TitleBar">
+            <Grid x:Name="TitleBar" Background="{DynamicResource TitleBarBg}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
-                    <Border Width="22" Height="22" CornerRadius="6" Background="{DynamicResource AccentGrad}">
-                        <TextBlock Text="&#xE950;" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="White"
+                    <Border Width="22" Height="22" CornerRadius="{DynamicResource BadgeRadius}" Background="{DynamicResource AccentGrad}">
+                        <TextBlock Text="&#xE950;" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{DynamicResource AccentText}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <TextBlock x:Name="TitleText" Text="{Binding [App.Title], Source={x:Static s:Loc.Instance}}" Margin="10,0,0,0"
-                               FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                               FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource TitleText}"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
                     <Button x:Name="AdminButton" Style="{StaticResource PillButton}" Margin="0,6,8,0" Padding="10,4"
@@ -70,14 +74,26 @@
                     </Button>
                     <Popup x:Name="ThemePopup" PlacementTarget="{Binding ElementName=ThemeButton}" Placement="Bottom" StaysOpen="False"
                            AllowsTransparency="True" VerticalOffset="4">
-                        <Border Style="{StaticResource Flyout}" MinWidth="170">
-                            <ItemsControl x:Name="ThemeList" Focusable="False">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Button Style="{StaticResource FlyoutItem}" Content="{Binding Name}" Tag="{Binding Id}" Click="OnThemePicked"/>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                        <Border Style="{StaticResource Flyout}" MinWidth="170" MaxWidth="340">
+                            <!-- 10 тем: имя и пояснение (тем же цветом, что имя: на синем пункте 95-го приглушённый не читается);
+                                 текущая - с галочкой; ниже - общий выключатель эффектов. -->
+                            <StackPanel>
+                                <ItemsControl x:Name="ThemeList" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource FlyoutItem}" Tag="{Binding Id}" Click="OnThemePicked">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                                    <TextBlock Text="{Binding Note}" FontSize="13" Margin="0,1,0,0" TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Border Height="1" Margin="6,4" Background="{DynamicResource GlassBorderStrong}"/>
+                                <Button x:Name="FxButton" Style="{StaticResource FlyoutItem}" Click="OnFxToggle"
+                                        ToolTip="{Binding [Top.Fx.Hint], Source={x:Static s:Loc.Instance}}"/>
+                            </StackPanel>
                         </Border>
                     </Popup>
                     <Button Style="{StaticResource ChromeButton}" Content="&#xE921;" Click="OnMinimize" WindowChrome.IsHitTestVisibleInChrome="True"
@@ -120,7 +136,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <Grid Margin="0,0,8,12">
+                    <Grid x:Name="PageHeader" Margin="0,0,8,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
@@ -146,5 +162,7 @@
                 </Grid>
             </Grid>
         </Grid>
+        <!-- Передний слой эффектов: неподвижные строки развёртки терминала поверх всего, кроме живых графиков. -->
+        <c:FxLayer x:Name="FxFront" Front="True"/>
     </Grid>
 </Window>

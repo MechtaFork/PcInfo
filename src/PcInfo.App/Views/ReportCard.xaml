@@ -5,7 +5,7 @@
              xmlns:s="clr-namespace:PcInfo.App.Services">
     <!-- Отчёт «мой ПК» картинкой: этот же элемент виден на странице «Отчёт» и рисуется в PNG.
          DataContext - MainViewModel (ReportSections, ReportFooter). -->
-    <Border Background="{DynamicResource WindowBg}" Padding="22" CornerRadius="14">
+    <Border Background="{DynamicResource WindowBg}" Padding="22" CornerRadius="{DynamicResource CardRadius}">
         <StackPanel>
             <TextBlock Text="{Binding [Report.Title], Source={x:Static s:Loc.Instance}}" FontSize="26" FontWeight="SemiBold"
                        Foreground="{DynamicResource TextPrimary}"/>

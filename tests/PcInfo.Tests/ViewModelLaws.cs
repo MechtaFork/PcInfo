@@ -179,8 +179,8 @@ public class ViewModelLaws
                 Assert.Equal("EN", vm.LangCode);
                 Assert.Equal(Lang.En, changed.Last().Language);
                 vm.ToggleLang();
-                vm.SetTheme("Night");
-                Assert.Equal("Night", vm.Theme);
+                vm.SetTheme("Oled");
+                Assert.Equal("Oled", vm.Theme);
                 vm.SetTheme("нет-такой");
                 Assert.Equal(ThemeCatalog.Normalize("нет-такой"), vm.Theme);
                 vm.ShowToast("x");
@@ -190,7 +190,7 @@ public class ViewModelLaws
             finally
             {
                 vm.Dispose();
-                ThemeService.Apply("Glass");
+                ThemeService.Apply("EmeraldGlass");
                 Loc.Instance.Lang = Lang.Ru;
             }
         });

@@ -26,6 +26,8 @@
 
   <ItemGroup>
     <Resource Include="Assets\AppIcon.ico" />
+    <!-- Onest (OFL, Resources/Fonts/LICENSE.md) - шрифт темы «MechtaFork тёмная», без сети -->
+    <Resource Include="Resources\Fonts\Onest.ttf" />
   </ItemGroup>
 
   <ItemGroup>

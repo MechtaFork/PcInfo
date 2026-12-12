@@ -72,7 +72,7 @@ public class ViewReviewLaws
             finally
             {
                 ui.Close();
-                PcInfo.App.Services.ThemeService.Apply("Glass");
+                PcInfo.App.Services.ThemeService.Apply("EmeraldGlass");
             }
             return all;
         });

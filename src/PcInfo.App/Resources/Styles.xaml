@@ -13,17 +13,19 @@
       рисуется своим шаблоном на MenuBg.
 
       DropShadowEffect не используется вовсе (грабля cs-dropshadow-slow).
-    -->
 
-    <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+      Подача тем (П-592: объём кнопок 95-го, тень Макинтоша, скобки терминала, скругления) - ключи словаря добавок
+      Resources/ThemeExtras/*.xaml (BtnBg, Bevel*, BtnShadow, Brackets, *Radius...): шаблоны здесь одни на все 10 тем.
+      Шрифт темы - ключ UiFont словаря темы (через DynamicResource).
+    -->
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
     <!-- Карточка раздела -->
     <Style x:Key="Card" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource CardBg}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource GlassBorder}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}"/>
+        <Setter Property="BorderThickness" Value="{DynamicResource CardBorderWidth}"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource CardRadius}"/>
         <Setter Property="Padding" Value="16,14"/>
         <Setter Property="Margin" Value="0,0,0,12"/>
     </Style>
@@ -66,7 +68,7 @@
         <Setter Property="Background" Value="{DynamicResource GlassBgStrong}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="9"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource BadgeRadius}"/>
         <Setter Property="Padding" Value="8,1"/>
         <Setter Property="Margin" Value="8,0,0,0"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
@@ -74,9 +76,9 @@
 
     <!-- Кнопка -->
     <Style x:Key="PillButton" TargetType="Button">
-        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-        <Setter Property="Background" Value="{DynamicResource GlassBgStrong}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource GlassBorder}"/>
+        <Setter Property="Foreground" Value="{DynamicResource BtnText}"/>
+        <Setter Property="Background" Value="{DynamicResource BtnBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BtnBorder}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="12,6"/>
         <Setter Property="FontSize" Value="13.5"/>
@@ -85,14 +87,32 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False"/>
-                    </Border>
+                    <!-- Тень Макинтоша (2 px вправо-вниз, в других темах прозрачная), кнопка, объём 95-го (четыре
+                         рамки, в других темах прозрачные), скобки терминала «[ текст ]» (в других темах скрыты). -->
+                    <Grid>
+                        <Border Background="{DynamicResource BtnShadow}" CornerRadius="{DynamicResource CtlRadius}" Margin="2,2,-2,-2"/>
+                        <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource CtlRadius}"/>
+                        <Border x:Name="Hi" BorderBrush="{DynamicResource BevelHi}" BorderThickness="1,1,0,0"/>
+                        <Border x:Name="Lo" BorderBrush="{DynamicResource BevelLo}" BorderThickness="0,0,1,1"/>
+                        <Border x:Name="Hi2" Margin="1" BorderBrush="{DynamicResource BevelHi2}" BorderThickness="1,1,0,0"/>
+                        <Border x:Name="Lo2" Margin="1" BorderBrush="{DynamicResource BevelLo2}" BorderThickness="0,0,1,1"/>
+                        <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="[ " Visibility="{DynamicResource Brackets}" VerticalAlignment="Center"/>
+                            <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="False"/>
+                            <TextBlock Text=" ]" Visibility="{DynamicResource Brackets}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource GlassBorderStrong}"/>
-                            <Setter TargetName="B" Property="Background" Value="{DynamicResource GlassBgHover}"/>
+                            <Setter TargetName="B" Property="Background" Value="{DynamicResource BtnHoverBg}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Hi" Property="BorderBrush" Value="{DynamicResource BevelLo}"/>
+                            <Setter TargetName="Lo" Property="BorderBrush" Value="{DynamicResource BevelHi}"/>
+                            <Setter TargetName="Hi2" Property="BorderBrush" Value="{DynamicResource BevelLo2}"/>
+                            <Setter TargetName="Lo2" Property="BorderBrush" Value="{DynamicResource BevelHi2}"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/>
@@ -114,7 +134,7 @@
 
     <!-- Кнопки окна: свернуть, развернуть, закрыть -->
     <Style x:Key="ChromeButton" TargetType="Button">
-        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TitleText}"/>
         <Setter Property="Width" Value="46"/>
         <Setter Property="Height" Value="34"/>
         <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
@@ -165,7 +185,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="B" Background="Transparent" CornerRadius="8" BorderThickness="1" BorderBrush="Transparent">
+                    <Border x:Name="B" Background="Transparent" CornerRadius="{DynamicResource NavRadius}" BorderThickness="1" BorderBrush="Transparent">
                         <Grid>
                             <Border x:Name="Bar" Width="3" HorizontalAlignment="Left" Margin="0,7" CornerRadius="2"
                                     Background="{DynamicResource Accent}" Visibility="Collapsed"/>
@@ -177,7 +197,7 @@
                             <Setter TargetName="B" Property="Background" Value="{DynamicResource GlassBgHover}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="B" Property="Background" Value="{DynamicResource GlassBgStrong}"/>
+                            <Setter TargetName="B" Property="Background" Value="{DynamicResource NavCheckedBg}"/>
                             <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource GlassBorder}"/>
                             <Setter TargetName="Bar" Property="Visibility" Value="Visible"/>
                         </Trigger>
@@ -210,10 +230,14 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="B" Background="{DynamicResource GlassBg}" BorderBrush="{DynamicResource GlassBorder}"
-                            BorderThickness="1" CornerRadius="14" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter VerticalAlignment="Center"/>
-                    </Border>
+                    <Grid>
+                        <Border x:Name="B" Background="{DynamicResource GlassBg}" BorderBrush="{DynamicResource GlassBorder}"
+                                BorderThickness="1" CornerRadius="{DynamicResource ChipRadius}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <Border x:Name="Hi" BorderBrush="{DynamicResource BevelHi}" BorderThickness="1,1,0,0"/>
+                        <Border x:Name="Lo" BorderBrush="{DynamicResource BevelLo}" BorderThickness="0,0,1,1"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="B" Property="Background" Value="{DynamicResource GlassBgHover}"/>
@@ -221,6 +245,8 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="B" Property="Background" Value="{DynamicResource GlassBgStrong}"/>
                             <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            <Setter TargetName="Hi" Property="BorderBrush" Value="{DynamicResource BevelLo}"/>
+                            <Setter TargetName="Lo" Property="BorderBrush" Value="{DynamicResource BevelHi}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.5"/>
@@ -233,10 +259,10 @@
 
     <!-- Поле ввода -->
     <Style TargetType="TextBox">
-        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-        <Setter Property="CaretBrush" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource FieldText}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource FieldText}"/>
         <Setter Property="SelectionBrush" Value="{DynamicResource Accent}"/>
-        <Setter Property="Background" Value="{DynamicResource GlassBg}"/>
+        <Setter Property="Background" Value="{DynamicResource FieldBg}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource GlassBorder}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="FontSize" Value="13.5"/>
@@ -244,10 +270,17 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
-                    <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
-                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
-                    </Border>
+                    <!-- в 95-м поле вдавлено: рамки объёма наоборот -->
+                    <Grid>
+                        <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource CtlRadius}">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                        </Border>
+                        <Border BorderBrush="{DynamicResource BevelLo2}" BorderThickness="1,1,0,0"/>
+                        <Border BorderBrush="{DynamicResource BevelHi}" BorderThickness="0,0,1,1"/>
+                        <Border Margin="1" BorderBrush="{DynamicResource BevelLo}" BorderThickness="1,1,0,0"/>
+                        <Border Margin="1" BorderBrush="{DynamicResource BevelHi2}" BorderThickness="0,0,1,1"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/>
@@ -266,7 +299,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ToolTip">
                     <Border Background="{DynamicResource MenuBg}" BorderBrush="{DynamicResource GlassBorderStrong}" BorderThickness="1"
-                            CornerRadius="8" Padding="10,6" MaxWidth="420">
+                            CornerRadius="{DynamicResource CtlRadius}" Padding="10,6" MaxWidth="420">
                         <ContentPresenter TextElement.Foreground="{DynamicResource OverlayText}">
                             <ContentPresenter.Resources>
                                 <Style TargetType="TextBlock">
@@ -302,7 +335,11 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
-                    <Border x:Name="T" Background="{DynamicResource GlassBorderStrong}" CornerRadius="4"/>
+                    <Grid>
+                        <Border x:Name="T" Background="{DynamicResource GlassBorderStrong}" CornerRadius="{DynamicResource BadgeRadius}"/>
+                        <Border BorderBrush="{DynamicResource BevelHi}" BorderThickness="1,1,0,0"/>
+                        <Border BorderBrush="{DynamicResource BevelLo}" BorderThickness="0,0,1,1"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="T" Property="Background" Value="{DynamicResource TextDim}"/>
@@ -354,7 +391,7 @@
         <Setter Property="Background" Value="{DynamicResource MenuBg}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource GlassBorderStrong}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource CtlRadius}"/>
         <Setter Property="Padding" Value="6"/>
         <Setter Property="TextElement.Foreground" Value="{DynamicResource OverlayText}"/>
     </Style>
@@ -368,12 +405,13 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="B" Background="Transparent" CornerRadius="6" Padding="12,7">
+                    <Border x:Name="B" Background="Transparent" CornerRadius="{DynamicResource NavRadius}" Padding="12,7">
                         <ContentPresenter HorizontalAlignment="Left"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="B" Property="Background" Value="#33FFFFFF"/>
+                            <Setter TargetName="B" Property="Background" Value="{DynamicResource FlyoutHover}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource FlyoutHoverText}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

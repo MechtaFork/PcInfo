@@ -1,0 +1,110 @@
+{
+  "what": "Итоговые токены 10 тем = themes-10.json + поправка читаемости (export.mjs); не править руками",
+  "adjusted": [
+    "brand-dark:  textDim #8c9694 -> #959e9d",
+    "winter-night: text #eef7ff -> #f6fbff textDim #c0cad3 -> #dce1e6",
+    "term-amber:  textDim #a97a34 -> #b78f54"
+  ],
+  "themes": [
+    {
+      "id": "emerald-glass",
+      "wpf": "EmeraldGlass",
+      "text": "#e9fff6",
+      "textDim": "#b6cac3",
+      "accent": "#34d399",
+      "accentText": "#020a08",
+      "bg": "#04140f",
+      "selection": "#206049"
+    },
+    {
+      "id": "sunset",
+      "wpf": "Sunset",
+      "text": "#fff0f3",
+      "textDim": "#d9cbd0",
+      "accent": "#ff7a59",
+      "accentText": "#0d0810",
+      "bg": "#1a0f1f",
+      "selection": "#723f3d"
+    },
+    {
+      "id": "ocean-glass",
+      "wpf": "OceanGlass",
+      "text": "#e8f7ff",
+      "textDim": "#bac9d1",
+      "accent": "#38bdf8",
+      "accentText": "#030b10",
+      "bg": "#061520",
+      "selection": "#225974"
+    },
+    {
+      "id": "cotton",
+      "wpf": "Cotton",
+      "text": "#1c1c1c",
+      "textDim": "#6d6d6d",
+      "accent": "#2b2b2b",
+      "accentText": "#ffffff",
+      "bg": "#f7f7f7",
+      "selection": "#cecece"
+    },
+    {
+      "id": "brand-dark",
+      "wpf": "BrandDark",
+      "text": "#e9efe8",
+      "textDim": "#959e9d",
+      "accent": "#f2a93b",
+      "accentText": "#1d1406",
+      "bg": "#0f1a1c",
+      "selection": "#605230"
+    },
+    {
+      "id": "winter-night",
+      "wpf": "WinterNight",
+      "text": "#f6fbff",
+      "textDim": "#dce1e6",
+      "accent": "#8fdcff",
+      "accentText": "#050b13",
+      "bg": "#0a1626",
+      "selection": "#44667b"
+    },
+    {
+      "id": "oled",
+      "wpf": "Oled",
+      "text": "#f2f2f2",
+      "textDim": "#7f7f7f",
+      "accent": "#3d8bff",
+      "accentText": "#000000",
+      "bg": "#000000",
+      "selection": "#1c375e"
+    },
+    {
+      "id": "term-amber",
+      "wpf": "TermAmber",
+      "text": "#ffb84d",
+      "textDim": "#b78f54",
+      "accent": "#ffb000",
+      "accentText": "#090500",
+      "bg": "#120a00",
+      "selection": "#ffb000"
+    },
+    {
+      "id": "mac84",
+      "wpf": "Mac84",
+      "text": "#000000",
+      "textDim": "#3a3a3a",
+      "accent": "#000000",
+      "accentText": "#ffffff",
+      "bg": "#ffffff",
+      "selection": "#000000"
+    },
+    {
+      "id": "retro95",
+      "wpf": "Retro95",
+      "text": "#000000",
+      "textDim": "#404040",
+      "accent": "#000080",
+      "accentText": "#ffffff",
+      "bg": "#c0c0c0",
+      "selection": "#000080"
+    }
+  ]
+}

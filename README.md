@@ -28,8 +28,10 @@ Code, tests and docs are written by Claude (Anthropic) in Claude Code. Ideas, te
 | Sensors | Ports and devices |
 |---|---|
 | ![Sensors](docs/images/sensors.png) | ![Ports](docs/images/ports.png) |
-| **Tests** | **Light theme** |
+| **Tests** | **Light theme (Cotton)** |
 | ![Tests](docs/images/tests.png) | ![Light theme](docs/images/light.png) |
+
+All 10 themes (the same as in Paint Pro): [docs/images/themes.png](docs/images/themes.png).
 
 The report as an image (for the made-up laptop from the tests): [docs/images/report.png](docs/images/report.png).
 Overview: [docs/images/overview.png](docs/images/overview.png). Narrow window: [docs/images/narrow.png](docs/images/narrow.png). The screenshots show the Russian interface;
@@ -57,17 +59,19 @@ install it, it only shows whether it is installed.
 - `src/PcInfo.Platform` - real Windows sources: WMI/CIM, DXGI, registry, display modes, LibreHardwareMonitorLib,
   PDH counters (CPU clock, disks), IP Helper, Configuration Manager and USB hubs, the unbuffered file (queue depth 32
   through own handles), DirectX 11 through Vortice (rendering into a texture, no window).
-- `src/PcInfo.App` - the WPF window: five Paint Pro themes, Russian and English, a narrow layout, the window
+- `src/PcInfo.App` - the WPF window: the 10 Paint Pro themes (Emerald glass by default; Retro 95, Macintosh 84 and the
+  amber terminal change buttons, frames and the font, not only colours; snow and frost of Winter night and terminal
+  scanlines can be switched off in the theme menu; the old theme choice moves to the closest new one), Russian and English, a narrow layout, the window
   remembers its size and place.
 
 ## Checks
 
-247 xUnit laws: random and broken WMI answers never crash collection, EDID and port tables round-trip, units
+263 xUnit laws: random and broken WMI answers never crash collection, EDID and port tables round-trip, units
 and rounding, two hours of accelerated sensor history do not grow, one overheat warning per episode, a zero
 from a sensor without rights is "no data", sensor ids are unique, the memory test takes no more than chosen,
 stress stops within a fraction of a second, throttling on synthetic series, the history survives a broken file,
 comparison is symmetric, GPU compute matches the CPU (on WARP), the test file is always deleted, reports have
-nothing private; the window is checked by off-screen renders in all five themes, wide and narrow, in two
+nothing private; the window is checked by off-screen renders in all 10 themes, wide and narrow, in two
 languages and as whole pages (font size, WCAG AA contrast of what is drawn, clipping, overlaps, broken words);
 20 real launches in a row and 16 windows with real sources without handle growth. Test loads in the laws last
 fractions of a second on 1-2 threads.

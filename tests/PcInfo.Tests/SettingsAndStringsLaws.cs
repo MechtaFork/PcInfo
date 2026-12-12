@@ -13,7 +13,7 @@ public class SettingsLaws
     public void Испорченный_файл_настроек_не_роняет_и_даёт_допустимые_значения()
     {
         var r = new Random(31);
-        string[] keys = { "theme", "lang", "limit.cpu", "limit.gpu", "limit.storage", "limit.board", "disk.folder", "disk.size", "zzz", "" };
+        string[] keys = { "theme", "lang", "fx", "limit.cpu", "limit.gpu", "limit.storage", "limit.board", "disk.folder", "disk.size", "zzz", "" };
         for (var i = 0; i < 5000; i++)
         {
             var lines = Enumerable.Range(0, r.Next(0, 12)).Select(_ =>
@@ -32,21 +32,63 @@ public class SettingsLaws
     [Fact]
     public void Настройки_туда_и_обратно()
     {
-        var s = new AppSettings("Night", Lang.En, new Thresholds(95, 80, 60, 75), @"D:\Temp", 1024);
+        var s = new AppSettings("Oled", Lang.En, new Thresholds(95, 80, 60, 75), @"D:\Temp", 1024, Fx: false);
         Assert.Equal(s, AppSettings.Parse(s.Format()));
         Assert.Equal(120, AppSettings.Parse("limit.cpu=500").Limits.Cpu);
         Assert.Equal(30, AppSettings.Parse("limit.gpu=-4").Limits.Gpu);
         Assert.Equal(Thresholds.Default.Cpu, AppSettings.Parse("limit.cpu=NaN").Limits.Cpu);
-        Assert.Equal("Light", AppSettings.Parse("theme= light ").Theme);
+        Assert.Equal("Cotton", AppSettings.Parse("theme= light ").Theme);
+        Assert.Equal("TermAmber", AppSettings.Parse("theme=termamber").Theme);
+        Assert.False(AppSettings.Parse("fx=0").Fx);
+        Assert.True(AppSettings.Parse("fx=1").Fx);
+        Assert.True(AppSettings.Parse("fx=мусор").Fx);
+        Assert.True(AppSettings.Default.Fx);
     }
 
+    // П-592: 10 тем выбора Алексея 11.12 в порядке меню, перенос старых 5 (решение 11.12, В-21), мусор - по умолчанию.
     [Fact]
-    public void Тем_пять_как_в_Paint_и_неизвестная_откатывается()
+    public void Тем_десять_как_в_Paint_старые_переносятся_мусор_по_умолчанию()
     {
-        Assert.Equal(new[] { "Glass", "Formal", "Light", "Night", "Warm" }, ThemeCatalog.All.Select(t => t.Id).ToArray());
-        Assert.Equal("Glass", ThemeCatalog.Normalize("нет такой"));
-        Assert.Equal("Стеклянная", ThemeCatalog.Name("Glass", Lang.Ru));
-        Assert.Equal("Warm", ThemeCatalog.Name("Warm", Lang.En));
+        Assert.Equal(new[] { "EmeraldGlass", "Sunset", "OceanGlass", "Cotton", "BrandDark", "WinterNight", "Oled", "TermAmber", "Mac84", "Retro95" },
+            ThemeCatalog.All.Select(t => t.Id).ToArray());
+        Assert.Equal("EmeraldGlass", ThemeCatalog.DefaultId);
+        foreach (var (old, to) in new[] { ("Glass", "EmeraldGlass"), ("Formal", "BrandDark"), ("Light", "Cotton"), ("Night", "Oled"), ("Warm", "Sunset"),
+                     ("glass", "EmeraldGlass"), (" WARM ", "Sunset") })
+            Assert.Equal(to, ThemeCatalog.Normalize(old));
+        foreach (var junk in new[] { null, "", "нет такой", "__proto__", "toString", "Glass2", "emerald-glass" })
+            Assert.Equal("EmeraldGlass", ThemeCatalog.Normalize(junk));
+        // перенос устойчив: перенесённое имя переносится в себя же (повторный запуск ничего не меняет)
+        foreach (var t in ThemeCatalog.All) Assert.Equal(t.Id, ThemeCatalog.Normalize(ThemeCatalog.Normalize(t.Id.ToLowerInvariant())));
+        Assert.Equal("Изумрудное стекло", ThemeCatalog.Name("Glass", Lang.Ru));
+        Assert.Equal("Retro 95", ThemeCatalog.Name("Retro95", Lang.En));
+        Assert.Contains("снег", ThemeCatalog.Note("WinterNight", Lang.Ru));
+        foreach (var t in ThemeCatalog.All)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(t.Ru) || string.IsNullOrWhiteSpace(t.En) || string.IsNullOrWhiteSpace(t.NoteRu) || string.IsNullOrWhiteSpace(t.NoteEn), t.Id);
+            Assert.Contains(t.Style, new[] { "modern", "brand", "winter", "crt", "mac84", "win95" });
+        }
+        Assert.Equal(new[] { "snow", "frost" }, ThemeCatalog.Get("WinterNight").Fx);
+        Assert.Equal(new[] { "scan" }, ThemeCatalog.Get("TermAmber").Fx);
+        Assert.Equal(2, ThemeCatalog.All.Count(t => t.Fx.Length > 0));
+    }
+
+    // Имена, подача и эффекты - как в выборе Алексея (tools/themes/themes-10.json, копия из репо Paint): разошлось - красный.
+    [Fact]
+    public void Каталог_тем_совпадает_с_выбором_Алексея()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(Fixtures.RepoRoot, "tools", "themes", "themes-10.json")));
+        var src = doc.RootElement.GetProperty("themes").EnumerateArray().ToArray();
+        Assert.Equal(ThemeCatalog.All.Count, src.Length);
+        for (var i = 0; i < src.Length; i++)
+        {
+            var t = ThemeCatalog.All[i];
+            var id = src[i].GetProperty("id").GetString()!;
+            Assert.Equal(string.Concat(id.Split('-').Select(w => char.ToUpperInvariant(w[0]) + w[1..])), t.Id);
+            Assert.Equal(src[i].GetProperty("name").GetString(), t.Ru);
+            var tok = src[i].GetProperty("tokens");
+            Assert.Equal(tok.GetProperty("style").GetString(), t.Style);
+            Assert.Equal(tok.GetProperty("fx").EnumerateArray().Select(x => x.GetString()).ToArray(), t.Fx);
+        }
     }
 
     [Fact]

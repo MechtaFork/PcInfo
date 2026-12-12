@@ -25,8 +25,8 @@
                                 Cursor="Hand" FocusVisualStyle="{x:Null}" Margin="0,0,0,8">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
-                                    <Border x:Name="B" Background="{DynamicResource CardBg}" CornerRadius="10" Padding="12,10"
-                                            BorderThickness="1" BorderBrush="{DynamicResource GlassBorder}">
+                                    <Border x:Name="B" Background="{DynamicResource CardBg}" CornerRadius="{DynamicResource CardRadius}" Padding="12,10"
+                                            BorderThickness="{DynamicResource CardBorderWidth}" BorderBrush="{DynamicResource CardBorder}">
                                         <ContentPresenter/>
                                     </Border>
                                     <ControlTemplate.Triggers>
