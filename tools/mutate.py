@@ -252,7 +252,7 @@ MUTANTS = [
     ("src/PcInfo.App/ViewModels/TasksViewModel.cs", 'var on = !s.Enabled;', 'var on = s.Enabled;', "Stage12bLaws", 'автозагрузка не переключается'),
     ("src/PcInfo.App/ViewModels/TasksViewModel.cs", 'while (n < Columns.Count - 1 && used + scale[n] * ColWidth <= _avail)', 'while (n < Columns.Count - 1 && used <= _avail)', "Stage12bLaws", 'колонки налезают в узком окне'),
     ("src/PcInfo.App/MainWindow.xaml.cs", '        _vm.Tasks.Compact = compact;\n', '', "Stage12bLaws", 'узкое окно не знает диспетчер'),
-    ("src/PcInfo.App/MainWindow.xaml.cs", 'return n < Enum.GetValues<AppPage>().Length ? (AppPage)n : null;', 'return (AppPage)n;', "Stage12bLaws", 'Ctrl+9 на несуществующую страницу'),
+    ("src/PcInfo.App/MainWindow.xaml.cs", "else if (key is >= Key.NumPad1 and <= Key.NumPad9) n = key - Key.NumPad1;", "else if (key is >= Key.NumPad1 and <= Key.NumPad9) n = key - Key.D1;", "Stage12bLaws", 'цифры справа ведут не туда (прежний «Ctrl+9 на несуществующую» при 10 страницах равносилен)'),
     ("src/PcInfo.App/ViewModels/OverviewViewModel.cs", 'if (i.Kind == OverviewKind.Memory && more.Any(', 'if (false && more.Any(', "Stage12bLaws", 'память: «Занято» дважды'),
     (CORE + "ShellBags/ShellItems.cs", '(lang == Lang.Ru ? n.Ru : n.En)', 'n.Ru', "Stage13Laws", 'имя корня без перевода'),
     (CORE + "ShellBags/ShellItems.cs", 'return new ShellItem(ShellItemKind.Drive, drive + "\\\\", Damaged: damaged);', 'return new ShellItem(ShellItemKind.Drive, drive, Damaged: damaged);', "Stage13Laws", 'диск без обратной косой'),
@@ -364,6 +364,8 @@ MUTANTS = [
     (APP + 'Views/MiniSensorsWindow.cs', 'if (r.Hot) value.SetResourceReference(TextBlock.ForegroundProperty, "Danger");', '', 'Stage611bLaws', 'горячее без цвета'),
     (APP + 'MainWindow.xaml.cs', '        if (Mini is not null) { Mini.Activate(); return; }\n', '', 'Stage611bLaws', 'второе мини-окно'),
     (APP + 'ViewModels/SensorsViewModel.cs', '            if (value == _settings().TrayAlerts) return;\n', '', 'Stage611bLaws', 'выключатель трея шлёт повторы'),
+    ("src/PcInfo.App/MainWindow.xaml", 'Background="{Binding Swatch}" BorderBrush="{Binding SwatchBorder}"', 'BorderBrush="{Binding SwatchBorder}"', "ThemeLaws", "мини-значок темы без заливки"),
+    ("src/PcInfo.App/MainWindow.xaml.cs", 'fill.GradientStops.Add(new System.Windows.Media.GradientStop(((System.Windows.Media.SolidColorBrush)d["Accent"]).Color, 0.5));', 'fill.GradientStops.Add(new System.Windows.Media.GradientStop(((System.Windows.Media.SolidColorBrush)d["AppBase"]).Color, 0.5));', "ThemeLaws", "мини-значок темы без акцента"),
 ]
 
 

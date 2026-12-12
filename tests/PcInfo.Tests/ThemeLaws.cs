@@ -260,6 +260,56 @@ public class ThemeLaws
         });
     }
 
+    // Мини-значок у каждой темы в меню (Алексей 12.12: «у всех не хватает мини иконки каждой темы»): квадрат 12-20 px
+    // с диагональю AppBase/Accent и рамкой TextPrimary из словаря САМОЙ темы пункта, в порядке меню.
+    [Fact]
+    public void Мини_значок_у_каждой_темы_в_меню_в_её_цветах()
+    {
+        WpfRunner.Run(() =>
+        {
+            var ui = new UiHarness();
+            try
+            {
+                ui.Vm.SetTheme("Retro95");
+                ui.RefreshResources();
+                var popup = (System.Windows.Controls.Primitives.Popup)ui.Window.FindName("ThemePopup");
+                var flyout = (FrameworkElement)popup.Child;
+                Snapshot.Render(flyout, flyout.MaxWidth);
+                static IEnumerable<DependencyObject> All(DependencyObject o)
+                {
+                    for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(o); i++)
+                    {
+                        var c = System.Windows.Media.VisualTreeHelper.GetChild(o, i);
+                        yield return c;
+                        foreach (var x in All(c)) yield return x;
+                    }
+                }
+                var sws = All(flyout).OfType<System.Windows.Controls.Border>().Where(b => b.Name == "Swatch").ToList();
+                var themes = ThemeCatalog.All.ToList();
+                Assert.Equal(themes.Count, sws.Count);
+                var bad = new List<string>();
+                for (var i = 0; i < themes.Count; i++)
+                {
+                    var d = new ResourceDictionary { Source = new Uri($"pack://application:,,,/PcInfo;component/Resources/Themes/{themes[i].Id}.xaml") };
+                    System.Windows.Media.Color C(string k) => ((System.Windows.Media.SolidColorBrush)d[k]).Color;
+                    var b = sws[i];
+                    if (b.Visibility != Visibility.Visible || b.ActualWidth < 12 || b.ActualWidth > 20 || Math.Abs(b.ActualWidth - b.ActualHeight) > 0.5)
+                        bad.Add($"{themes[i].Id}: значок {b.ActualWidth}x{b.ActualHeight}");
+                    else if (b.Background is not System.Windows.Media.LinearGradientBrush g || g.GradientStops.Count != 2
+                             || g.GradientStops[0].Color != C("AppBase") || g.GradientStops[1].Color != C("Accent")
+                             || (b.BorderBrush as System.Windows.Media.SolidColorBrush)?.Color != C("TextPrimary"))
+                        bad.Add($"{themes[i].Id}: значок не в цветах своей темы");
+                }
+                Assert.True(bad.Count == 0, string.Join("\n", bad));
+            }
+            finally
+            {
+                ui.Close();
+                ThemeService.Apply("EmeraldGlass");
+            }
+        });
+    }
+
     // Подача видна на настоящей кнопке окна, а не только в словаре: 95-й - объём (светлый верх-лево, чёрный низ-право),
     // Макинтош - тень 2 px вправо-вниз, терминал - «[ текст ]»; у обычной темы ничего этого нет.
     [Fact]

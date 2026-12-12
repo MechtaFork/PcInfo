@@ -87,10 +87,15 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Button Style="{StaticResource FlyoutItem}" Tag="{Binding Id}" Click="OnThemePicked">
-                                                <StackPanel>
-                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                                    <TextBlock Text="{Binding Note}" FontSize="13" Margin="0,1,0,0" TextWrapping="Wrap"/>
-                                                </StackPanel>
+                                                <!-- мини-значок темы в её цветах (основа/акцент, рамка - текст темы) перед именем -->
+                                                <DockPanel>
+                                                    <Border x:Name="Swatch" DockPanel.Dock="Left" Width="16" Height="16" Margin="0,2,10,0" VerticalAlignment="Top"
+                                                            CornerRadius="4" BorderThickness="1" Background="{Binding Swatch}" BorderBrush="{Binding SwatchBorder}"/>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                                        <TextBlock Text="{Binding Note}" FontSize="13" Margin="0,1,0,0" TextWrapping="Wrap"/>
+                                                    </StackPanel>
+                                                </DockPanel>
                                             </Button>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>

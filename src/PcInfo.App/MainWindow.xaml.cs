@@ -207,9 +207,31 @@ public partial class MainWindow : Window
             t.Id,
             Name = (t.Id == _vm.Theme ? "✓ " : "") + ThemeCatalog.Name(t.Id, lang),
             Note = ThemeCatalog.Note(t.Id, lang),
+            Swatch = ThemeSwatchFill(t.Id),
+            SwatchBorder = ThemeSwatchBorder(t.Id),
         }).ToList();
         FxButton.Content = Strings.T(ThemeService.FxEnabled ? "Top.Fx.On" : "Top.Fx.Off", lang);
     }
+
+    /// <summary>Мини-значок темы в списке тем (Алексей 12.12: «у всех не хватает мини иконки каждой темы»): квадрат
+    /// с диагональю основа/акцент (AppBase/Accent) и рамкой цветом текста (TextPrimary) - из словаря САМОЙ темы.</summary>
+    public static System.Windows.Media.Brush ThemeSwatchFill(string id)
+    {
+        var d = SwatchDict(id);
+        var fill = new System.Windows.Media.LinearGradientBrush { StartPoint = new System.Windows.Point(0, 0), EndPoint = new System.Windows.Point(1, 1) };
+        fill.GradientStops.Add(new System.Windows.Media.GradientStop(((System.Windows.Media.SolidColorBrush)d["AppBase"]).Color, 0.5));
+        fill.GradientStops.Add(new System.Windows.Media.GradientStop(((System.Windows.Media.SolidColorBrush)d["Accent"]).Color, 0.5));
+        fill.Freeze();
+        return fill;
+    }
+    public static System.Windows.Media.Brush ThemeSwatchBorder(string id) => (System.Windows.Media.SolidColorBrush)SwatchDict(id)["TextPrimary"];
+    private static ResourceDictionary SwatchDict(string id)
+    {
+        if (!SwatchDicts.TryGetValue(id, out var d))
+            SwatchDicts[id] = d = new ResourceDictionary { Source = new Uri($"pack://application:,,,/PcInfo;component/Resources/Themes/{id}.xaml") };
+        return d;
+    }
+    private static readonly Dictionary<string, ResourceDictionary> SwatchDicts = new(StringComparer.Ordinal);
 
     /// <summary>Слои эффектов по текущей теме и выключателю (смена темы, эффектов, запуск).</summary>
     public void RefreshFx()
