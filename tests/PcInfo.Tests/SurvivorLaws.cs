@@ -258,11 +258,18 @@ public class Stage14bLawsMore3
                 {
                     var view = new PcInfo.App.Views.SearchView { DataContext = vm };
                     view.ApplyCompact(true);
+                    view.Measure(new System.Windows.Size(360, 600));
+                    view.Arrange(new System.Windows.Rect(0, 0, 360, 600));
+                    view.UpdateLayout();
                     Assert.True(vm.Compact);
+                    // «главная кнопка обрезана в узком окне»: в узком виде крупный значок пустого состояния убран
+                    var icon = ((System.Windows.Controls.Panel)view.FindName("EmptyPanel")).Children.OfType<System.Windows.Controls.TextBlock>().First();
+                    Assert.Equal(System.Windows.Visibility.Collapsed, icon.Visibility);
                     Assert.Equal(0, vm.WFolder.Value);
                     Assert.Equal(0, vm.WCreated.Value);
                     view.ApplyCompact(false);
                     Assert.False(vm.Compact);
+                    Assert.Equal(System.Windows.Visibility.Visible, icon.Visibility);
                     Assert.Equal(150, vm.WCreated.Value);
                 }
                 finally { vm.Dispose(); }
