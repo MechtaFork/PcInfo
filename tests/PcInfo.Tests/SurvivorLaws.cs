@@ -135,3 +135,51 @@ public class Stage611LawsMore
         Assert.All(disks.Groups, g => Assert.Contains(g.Rows, r => r.Label == label && r.Value == want));
     }
 }
+
+public class Stage14bLawsMore2
+{
+    private static readonly DateTime T = new(2026, 12, 12, 12, 0, 0, DateTimeKind.Utc);
+    private static IndexEntry E(string name, bool dir) => new(name, dir, dir ? 0 : 10, T, T, T, dir ? FileAttributes.Directory : FileAttributes.Normal);
+
+    /// <summary>Память вместо диска: папки и файлы словарём, «закрытые» папки бросают UnauthorizedAccessException.</summary>
+    private sealed class Walker(Dictionary<string, IndexEntry[]> tree, HashSet<string> closed) : IEntryWalker
+    {
+        public IEnumerable<IndexEntry> List(string dir)
+        {
+            var key = dir.TrimEnd('\\');
+            if (closed.Contains(key)) throw new UnauthorizedAccessException(dir);
+            return tree.TryGetValue(key, out var x) ? x : Array.Empty<IndexEntry>();
+        }
+        public IndexEntry? Stat(string path) => null;
+    }
+
+    // «папки без доступа не считаются»: число закрытых папок в итоге сборки = их настоящее число
+    [Fact]
+    public void Закрытые_папки_считаются_в_итоге_сборки()
+    {
+        var tree = new Dictionary<string, IndexEntry[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            [@"R:"] = new[] { E("open", true), E("shut1", true), E("shut2", true), E("a.txt", false) },
+            [@"R:\open"] = new[] { E("b.txt", false), E("shut3", true) },
+        };
+        var closed = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { @"R:\shut1", @"R:\shut2", @"R:\open\shut3" };
+        var (idx, denied) = IndexBuilder.Build(new[] { @"R:\" }, new Walker(tree, closed), null, Array.Empty<string>(), null, CancellationToken.None, 2);
+        Assert.Equal(3, denied);
+        Assert.True(idx.FindPath(@"R:\open\b.txt") >= 0);
+    }
+
+    // «переименование поверх файла - два одинаковых»: a.txt -> b.txt при существующем b.txt оставляет один b.txt
+    [Fact]
+    public void Переименование_поверх_существующего_оставляет_один_файл()
+    {
+        var idx = new FileIndex();
+        var root = idx.Add(-1, E(@"C:\", true));
+        var a = idx.Add(root, E("a.txt", false));
+        idx.Add(root, E("b.txt", false));
+        var before = idx.Count;
+        Assert.True(IndexUpdater.Apply(idx, new FsChange(ChangeKind.Renamed, @"C:\b.txt", @"C:\a.txt"), new Walker(new(), new()), Array.Empty<string>()));
+        Assert.Equal(before - 1, idx.Count);
+        Assert.Equal(a, idx.FindPath(@"C:\b.txt"));
+        Assert.Equal(-1, idx.FindPath(@"C:\a.txt"));
+    }
+}
