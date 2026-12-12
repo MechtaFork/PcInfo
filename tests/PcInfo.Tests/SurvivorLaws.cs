@@ -118,3 +118,20 @@ public class Stage12bLawsMore
         Assert.Equal(PcInfo.App.ViewModels.AppPage.Ports, PcInfo.App.MainWindow.PageOfKey(System.Windows.Input.Key.NumPad4));
     }
 }
+
+public class Stage611LawsMore
+{
+    // «нет строки прогноза у диска»: в образце pc-home ни у одного диска нет и износа, и часов - закон «строка только при
+    // данных» проходил и без строки. Здесь данные есть у всех дисков: строка прогноза у каждого, с тем же текстом.
+    [Fact]
+    public void Строка_прогноза_есть_у_каждого_диска_с_износом_и_часами()
+    {
+        var snap = PcInfo.Core.Hardware.HardwareCollector.Collect(PcInfo.Tests.Support.Fixtures.Sources("pc-home.json"));
+        snap = snap with { Disks = snap.Disks.Select(d => d with { Smart = new PcInfo.Core.Hardware.SmartInfo(40, 10, 1200, 0, 0) }).ToArray() };
+        Assert.NotEmpty(snap.Disks);
+        var disks = PcInfo.Core.Hardware.InfoSections.Build(snap, PcInfo.Core.Lang.Ru).Single(s => s.Id == PcInfo.Core.Hardware.HardwareCollector.Sections.Disks);
+        var label = PcInfo.Core.Strings.T("Row.Forecast", PcInfo.Core.Lang.Ru);
+        var want = PcInfo.Core.Report.DiskForecast.Text(10, 1200, PcInfo.Core.Lang.Ru);
+        Assert.All(disks.Groups, g => Assert.Contains(g.Rows, r => r.Label == label && r.Value == want));
+    }
+}
