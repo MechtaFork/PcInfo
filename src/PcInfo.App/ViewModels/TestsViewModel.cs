@@ -73,6 +73,40 @@ public sealed partial class TestsViewModel : ObservableObject
 
     public const string GateName = "tests";
 
+    /// <summary>Вкладки раздела (этап 10, Алексей 30.10): Все | Процессор | Видеокарта | Память и кэш | Диск | Задержки.</summary>
+    public static readonly string[] TabKeys = { "all", "cpu", "gpu", "mem", "disk", "lat" };
+
+    /// <summary>Какая часть раздела на какой вкладке; каждая часть - ровно на одной (закон).</summary>
+    public static readonly IReadOnlyDictionary<string, string> SectionTab = new Dictionary<string, string>
+    {
+        ["FullCard"] = "all", ["HistoryCard"] = "all",
+        ["StressCard"] = "cpu", ["ScoreSection"] = "cpu",
+        ["GpuCard"] = "gpu",
+        ["CacheSection"] = "mem", ["StabSection"] = "mem", ["MemCard"] = "mem",
+        ["DiskCard"] = "disk",
+        ["LatSection"] = "lat",
+    };
+
+    private IReadOnlyList<ChoiceOption>? _tabs;
+
+    public IReadOnlyList<ChoiceOption> Tabs => _tabs ??= MakeTabs();
+
+    [ObservableProperty] private string _tab = "all";
+
+    private IReadOnlyList<ChoiceOption> MakeTabs()
+    {
+        var list = TabKeys.Select(k => new ChoiceOption(k, Strings.T("Tests.Tab." + k, Loc.Instance.Lang)) { IsChecked = k == "all" }).ToList();
+        Loc.Instance.Changed += () => { foreach (var t in list) t.Text = Strings.T("Tests.Tab." + t.Key, Loc.Instance.Lang); };
+        return list;
+    }
+
+    [RelayCommand]
+    public void SelectTab(ChoiceOption o)
+    {
+        foreach (var t in Tabs) t.IsChecked = t == o;
+        Tab = o.Key;
+    }
+
     /// <summary>Кнопка запуска доступна: этот тест не идёт и не идёт никакой другой.</summary>
     public bool CanStart => !IsRunning && (Gate?.CanStart(GateName) ?? true);
 

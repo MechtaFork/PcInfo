@@ -107,6 +107,8 @@ MUTANTS = [
     ("src/PcInfo.App/ViewModels/GpuViewModel.cs", "        ChartNow = 0;\n", "", "Stage10", "график нового прогона из середины"),
     (CORE + "Bench/CacheBench.cs", "var read = Measure(clock, secondsPerTest, ct, () => sink ^= Sum(buf.Span), bytes);", "var read = Measure(clock, secondsPerTest, ct, () => { long z = 0; var sp = buf.Span; for (var q = 0; q < sp.Length; q++) z += sp[q] * 3 + 1; sink ^= z; }, bytes);", "Stage10CacheLaws", "чтение кэша скалярным циклом (32 ГБ/с при записи 124)"),
     (CORE + "Bench/CacheBench.cs", "        for (; i < n; i++) a += Unsafe.Add(ref r, i);", "", "Stage10CacheLaws", "хвост векторов не сложен"),
+    ("src/PcInfo.App/ViewModels/TestsViewModel.cs", '["LatSection"] = "lat",', '["LatSection"] = "mem",', "Stage10", "задержки не на своей вкладке"),
+    ("src/PcInfo.App/Views/TestsView.xaml.cs", "if (FindName(name) is FrameworkElement e) e.Visibility = tab == vm.Tab ? Visibility.Visible : Visibility.Collapsed;", "if (FindName(name) is FrameworkElement e) e.Visibility = Visibility.Visible;", "Stage10", "вкладки ничего не прячут"),
     ("src/PcInfo.App/Controls/ScrollChain.cs", "(delta > 0 && offset <= 0.5)", "(delta > 0 && offset <= -1)", "ViewReviewLaws", "колесо у верхнего края"),
     ("src/PcInfo.App/Views/PortsView.xaml", "<Setter Property=\"c:ScrollChain.IsEnabled\" Value=\"True\"/>", "", "ViewReviewLaws", "списки без передачи колеса"),
     ("src/PcInfo.App/Views/SensorsView.xaml", "Visibility=\"{Binding SelectedEmpty, Converter={StaticResource BoolToVis}}\"", "Visibility=\"Collapsed\"", "ViewReviewLaws", "пустой график без подписи"),

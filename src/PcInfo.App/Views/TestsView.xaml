@@ -18,6 +18,16 @@
                     Visibility="{Binding Gate.BusyText, Converter={StaticResource NullToCollapsed}}">
                 <TextBlock Style="{StaticResource Value}" FontWeight="SemiBold" Text="{Binding Gate.BusyText}"/>
             </Border>
+            <!-- Этап 10 (Алексей 30.10): вкладки сверху - Все | Процессор | Видеокарта | Память и кэш | Диск | Задержки. -->
+            <ItemsControl x:Name="TabStrip" ItemsSource="{Binding Tabs}" Focusable="False" Margin="0,0,0,8">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <RadioButton Style="{StaticResource Chip}" GroupName="teststab" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=OneWay}"
+                                     Command="{Binding DataContext.SelectTabCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <!-- Общая полоса хода теста -->
             <Border Style="{StaticResource Card}" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}">
                 <StackPanel>
@@ -153,46 +163,54 @@
                         <Button Grid.Column="1" Style="{StaticResource PillButton}" VerticalAlignment="Top" Command="{Binding CancelCommand}"
                                 Content="{Binding [Tests.Cancel], Source={x:Static s:Loc.Instance}}"/>
                     </Grid>
-                    <TextBlock Style="{StaticResource GroupTitle}" Margin="0,14,0,0" Text="{Binding [Score.Title], Source={x:Static s:Loc.Instance}}"/>
-                    <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding RunScoreCommand}"
-                            IsEnabled="{Binding CanStart}"
-                            Content="{Binding [Score.Run], Source={x:Static s:Loc.Instance}}"/>
-                    <TextBlock Style="{StaticResource Value}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding ScoreStatus}"
-                               Visibility="{Binding ScoreStatus, Converter={StaticResource NullToCollapsed}}"/>
-                    <ContentControl Margin="0,4,0,0" Content="{Binding ScoreRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
-                    <TextBlock Style="{StaticResource GroupTitle}" Margin="0,14,0,0" Text="{Binding [Cache.Title], Source={x:Static s:Loc.Instance}}"/>
-                    <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding RunCacheCommand}"
-                            IsEnabled="{Binding CanStart}"
-                            Content="{Binding [Cache.Run], Source={x:Static s:Loc.Instance}}"/>
-                    <TextBlock Style="{StaticResource Value}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding CacheStatus}"
-                               Visibility="{Binding CacheStatus, Converter={StaticResource NullToCollapsed}}"/>
-                    <ContentControl Margin="0,4,0,0" Content="{Binding CacheRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
-                    <TextBlock Style="{StaticResource GroupTitle}" Margin="0,14,0,0" Text="{Binding [Stab.Title], Source={x:Static s:Loc.Instance}}"/>
-                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [Stab.Note], Source={x:Static s:Loc.Instance}}"/>
-                    <TextBlock Style="{StaticResource Label}" Text="{Binding [Stab.Size], Source={x:Static s:Loc.Instance}}" Margin="0,0,0,4"/>
-                    <ItemsControl ItemsSource="{Binding StabilityOptions}" Focusable="False" IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <RadioButton Style="{StaticResource Chip}" GroupName="stab" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=OneWay}"
-                                             Command="{Binding DataContext.SelectStabilityCommand, ElementName=PerfCard}" CommandParameter="{Binding}"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding RunStabilityCommand}"
-                            IsEnabled="{Binding CanStart}"
-                            Content="{Binding [Stab.Run], Source={x:Static s:Loc.Instance}}"/>
-                    <TextBlock Style="{StaticResource Value}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding StabilityStatus}"
-                               Visibility="{Binding StabilityStatus, Converter={StaticResource NullToCollapsed}}"/>
-                    <ContentControl Margin="0,4,0,0" Content="{Binding StabilityRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
-                    <TextBlock Style="{StaticResource GroupTitle}" Margin="0,14,0,0" Text="{Binding [Lat.Title], Source={x:Static s:Loc.Instance}}"/>
-                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [Lat.Note], Source={x:Static s:Loc.Instance}}"/>
-                    <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding RunLatencyCommand}"
-                            IsEnabled="{Binding CanStart}"
-                            Content="{Binding [Lat.Run], Source={x:Static s:Loc.Instance}}"/>
-                    <TextBlock Style="{StaticResource Value}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding LatencyStatus}"
-                               Visibility="{Binding LatencyStatus, Converter={StaticResource NullToCollapsed}}"/>
-                    <ContentControl Margin="0,4,0,0" Content="{Binding LatencyRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
+                    <StackPanel x:Name="ScoreSection">
+                        <TextBlock Style="{StaticResource GroupTitle}" Margin="0,14,0,0" Text="{Binding [Score.Title], Source={x:Static s:Loc.Instance}}"/>
+                        <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding RunScoreCommand}"
+                                IsEnabled="{Binding CanStart}"
+                                Content="{Binding [Score.Run], Source={x:Static s:Loc.Instance}}"/>
+                        <TextBlock Style="{StaticResource Value}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding ScoreStatus}"
+                                   Visibility="{Binding ScoreStatus, Converter={StaticResource NullToCollapsed}}"/>
+                        <ContentControl Margin="0,4,0,0" Content="{Binding ScoreRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
+                    </StackPanel>
+                    <StackPanel x:Name="CacheSection">
+                        <TextBlock Style="{StaticResource GroupTitle}" Margin="0,14,0,0" Text="{Binding [Cache.Title], Source={x:Static s:Loc.Instance}}"/>
+                        <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding RunCacheCommand}"
+                                IsEnabled="{Binding CanStart}"
+                                Content="{Binding [Cache.Run], Source={x:Static s:Loc.Instance}}"/>
+                        <TextBlock Style="{StaticResource Value}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding CacheStatus}"
+                                   Visibility="{Binding CacheStatus, Converter={StaticResource NullToCollapsed}}"/>
+                        <ContentControl Margin="0,4,0,0" Content="{Binding CacheRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
+                    </StackPanel>
+                    <StackPanel x:Name="StabSection">
+                        <TextBlock Style="{StaticResource GroupTitle}" Margin="0,14,0,0" Text="{Binding [Stab.Title], Source={x:Static s:Loc.Instance}}"/>
+                        <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [Stab.Note], Source={x:Static s:Loc.Instance}}"/>
+                        <TextBlock Style="{StaticResource Label}" Text="{Binding [Stab.Size], Source={x:Static s:Loc.Instance}}" Margin="0,0,0,4"/>
+                        <ItemsControl ItemsSource="{Binding StabilityOptions}" Focusable="False" IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <RadioButton Style="{StaticResource Chip}" GroupName="stab" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=OneWay}"
+                                                 Command="{Binding DataContext.SelectStabilityCommand, ElementName=PerfCard}" CommandParameter="{Binding}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding RunStabilityCommand}"
+                                IsEnabled="{Binding CanStart}"
+                                Content="{Binding [Stab.Run], Source={x:Static s:Loc.Instance}}"/>
+                        <TextBlock Style="{StaticResource Value}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding StabilityStatus}"
+                                   Visibility="{Binding StabilityStatus, Converter={StaticResource NullToCollapsed}}"/>
+                        <ContentControl Margin="0,4,0,0" Content="{Binding StabilityRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
+                    </StackPanel>
+                    <StackPanel x:Name="LatSection">
+                        <TextBlock Style="{StaticResource GroupTitle}" Margin="0,14,0,0" Text="{Binding [Lat.Title], Source={x:Static s:Loc.Instance}}"/>
+                        <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [Lat.Note], Source={x:Static s:Loc.Instance}}"/>
+                        <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding RunLatencyCommand}"
+                                IsEnabled="{Binding CanStart}"
+                                Content="{Binding [Lat.Run], Source={x:Static s:Loc.Instance}}"/>
+                        <TextBlock Style="{StaticResource Value}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding LatencyStatus}"
+                                   Visibility="{Binding LatencyStatus, Converter={StaticResource NullToCollapsed}}"/>
+                        <ContentControl Margin="0,4,0,0" Content="{Binding LatencyRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
+                    </StackPanel>
                 </StackPanel>
             </Border>
 
@@ -285,7 +303,7 @@
             </Border>
 
             <!-- Тест диска -->
-            <Border Style="{StaticResource Card}">
+            <Border x:Name="DiskCard" Style="{StaticResource Card}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Tests.Disk], Source={x:Static s:Loc.Instance}}"/>
                     <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,10" Text="{Binding [Tests.Disk.Note], Source={x:Static s:Loc.Instance}}"/>
@@ -327,7 +345,7 @@
             </Border>
 
             <!-- Тест памяти -->
-            <Border Style="{StaticResource Card}">
+            <Border x:Name="MemCard" Style="{StaticResource Card}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Tests.Memory], Source={x:Static s:Loc.Instance}}"/>
                     <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,10" Text="{Binding [Tests.Mem.Note], Source={x:Static s:Loc.Instance}}"/>

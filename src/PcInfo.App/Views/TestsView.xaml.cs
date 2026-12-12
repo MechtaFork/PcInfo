@@ -9,7 +9,30 @@ namespace PcInfo.App.Views;
 
 public partial class TestsView : UserControl
 {
-    public TestsView() => InitializeComponent();
+    public TestsView()
+    {
+        InitializeComponent();
+        DataContextChanged += (_, e) =>
+        {
+            if (e.OldValue is TestsViewModel old) old.PropertyChanged -= OnVmChanged;
+            if (e.NewValue is TestsViewModel vm) { vm.PropertyChanged += OnVmChanged; ApplyTab(); }
+        };
+    }
+
+    private void OnVmChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TestsViewModel.Tab)) ApplyTab();
+    }
+
+    /// <summary>Показать части раздела выбранной вкладки (этап 10); карточка «Производительность» видна, если видна её часть.</summary>
+    public void ApplyTab()
+    {
+        if (DataContext is not TestsViewModel vm) return;
+        foreach (var (name, tab) in TestsViewModel.SectionTab)
+            if (FindName(name) is FrameworkElement e) e.Visibility = tab == vm.Tab ? Visibility.Visible : Visibility.Collapsed;
+        PerfCard.Visibility = new[] { ScoreSection, CacheSection, StabSection, LatSection }.Any(x => x.Visibility == Visibility.Visible)
+            ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private void OnChooseFolder(object sender, RoutedEventArgs e)
     {

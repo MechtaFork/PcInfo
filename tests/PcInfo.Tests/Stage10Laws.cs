@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using PcInfo.App.Services;
 using PcInfo.App.ViewModels;
 using PcInfo.Tests.Support;
 using Xunit;
@@ -140,6 +141,52 @@ public class Stage10GateLaws
             WpfRunner.Run(() => Assert.InRange(ui.Vm.BenchHistory.Records[^1].Metrics["cpu.seconds"], 1.9, 3.0));
         }
         finally { WpfRunner.Run(() => { ui.Vm.Stress.DurationOverride = null; ui.Close(); }); }
+    }
+
+    // Вкладки раздела: каждая часть - ровно на одной вкладке; на вкладке видны только её части; каждая вкладка читаема
+    // (кегль, контраст, обрезка, наложения) в широком и узком окне, в тёмной, светлой и ретро-теме.
+    [Fact]
+    public void Вкладки_раздела_тестов_показывают_свои_части_и_читаемы()
+    {
+        WpfRunner.Run(() =>
+        {
+            Assert.Equal(new[] { "all", "cpu", "gpu", "mem", "disk", "lat" }, TestsViewModel.TabKeys);
+            Assert.All(TestsViewModel.SectionTab.Values, t => Assert.Contains(t, TestsViewModel.TabKeys));
+            Assert.All(TestsViewModel.TabKeys, t => Assert.Contains(t, TestsViewModel.SectionTab.Values));
+            var ui = new UiHarness();
+            var problems = new List<string>();
+            try
+            {
+                foreach (var theme in new[] { "EmeraldGlass", "Cotton", "Retro95" })
+                {
+                    ui.Vm.SetTheme(theme);
+                    ui.RefreshResources();
+                    foreach (var tab in ui.Vm.Tests.Tabs)
+                    {
+                        ui.Vm.Tests.SelectTabCommand.Execute(tab);
+                        Assert.Single(ui.Vm.Tests.Tabs, t => t.IsChecked);
+                        foreach (var (w, h) in new[] { (1280.0, 800.0), (640.0, 520.0) })
+                        {
+                            var bmp = ui.Render(AppPage.Tests, w, h);
+                            var view = (FrameworkElement)ui.Window.FindName("TestsPage");
+                            foreach (var (name, t) in TestsViewModel.SectionTab)
+                            {
+                                var e = (FrameworkElement)view.FindName(name)!;
+                                Assert.Equal(t == tab.Key ? Visibility.Visible : Visibility.Collapsed, e.Visibility);
+                            }
+                            problems.AddRange(ViewChecks.Problems(ui.Root, bmp, $"{theme}-{tab.Key}-{w}x{h}"));
+                            ViewChecks.Save(bmp, $"tests-{theme}-{tab.Key}-{w}x{h}");
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                ui.Close();
+                ThemeService.Apply("EmeraldGlass");
+            }
+            Assert.True(problems.Count == 0, string.Join("\n", problems.Distinct().Take(40)));
+        });
     }
 
     // Быстрый прогон: те же шаги, стрессы по 30 с; в истории - отдельным тестом, полный прогон своих 2 мин не теряет.
