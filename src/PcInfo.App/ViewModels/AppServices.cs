@@ -1,3 +1,4 @@
+using System.IO;
 using PcInfo.Core.Bench;
 using PcInfo.Core.Ports;
 using PcInfo.Core.Sensors;
@@ -57,6 +58,27 @@ public sealed record AppServices(
 
     /// <summary>Тест видео Media Foundation (null - нет: понятное сообщение).</summary>
     public PcInfo.Core.Video.IVideoBench? Video { get; init; }
+
+    /// <summary>Файловая система для анализа диска (в законах - временные папки или поддельная в памяти).</summary>
+    public PcInfo.Core.DiskUsage.IFileWalker DiskWalker { get; init; } = new PcInfo.Core.DiskUsage.RealFileWalker();
+
+    /// <summary>Корзина: удаление только туда (в законах - поддельная, записывает, что просили).</summary>
+    public PcInfo.Core.DiskUsage.IRecycler? Recycler { get; init; }
+
+    /// <summary>Сколько в Корзине (байт, объектов); не узнать - null.</summary>
+    public Func<(long Bytes, long Files)?> RecycleBinSize { get; init; } = () => null;
+
+    /// <summary>Переменные окружения для мест кеша (в законах - свои, указывают во временную папку).</summary>
+    public Func<string, string?> Env { get; init; } = Environment.GetEnvironmentVariable;
+
+    /// <summary>Быстрый скан целого диска по MFT (администратор, NTFS); не подходит - null, тогда обычный обход.</summary>
+    public Func<string, IProgress<PcInfo.Core.DiskUsage.ScanProgress>?, CancellationToken, PcInfo.Core.DiskUsage.ScanResult?>? FastScan { get; init; }
+
+    /// <summary>Папка кеша сканов (null - не кешировать: законы и кадры).</summary>
+    public string? DiskCacheDir { get; init; }
+
+    /// <summary>Диски для выбора (корни «C:\», ...).</summary>
+    public Func<IReadOnlyList<string>> Drives { get; init; } = () => DriveInfo.GetDrives().Where(d => d.IsReady && d.DriveType is DriveType.Fixed or DriveType.Removable).Select(d => d.RootDirectory.FullName).ToList();
 
     /// <summary>Папка Windows (по ней узнаётся системный диск для предупреждения теста диска).</summary>
     public string SystemFolder { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.Windows);

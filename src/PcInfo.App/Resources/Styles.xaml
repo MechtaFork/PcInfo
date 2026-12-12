@@ -1,6 +1,7 @@
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:PcInfo.App.Controls">
 
     <!--
       Стили «Сведений о ПК». Цвета - только ключи темы (Resources/Themes/*.xaml, те же, что у
@@ -189,7 +190,13 @@
                         <Grid>
                             <Border x:Name="Bar" Width="3" HorizontalAlignment="Left" Margin="0,7" CornerRadius="2"
                                     Background="{DynamicResource Accent}" Visibility="Collapsed"/>
-                            <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                            <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}" VerticalAlignment="Center">
+                                <!-- значок пункта (задание 79); в узком окне - без значка, строка навигации короче -->
+                                <TextBlock x:Name="Icon" Text="{Binding (c:NavIcon.Glyph), RelativeSource={RelativeSource TemplatedParent}}"
+                                           FontFamily="{StaticResource IconFont}" FontSize="16" Width="20" Margin="0,0,10,0"
+                                           VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}"/>
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </StackPanel>
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -212,6 +219,7 @@
                             <Setter TargetName="Bar" Property="HorizontalAlignment" Value="Stretch"/>
                             <Setter TargetName="Bar" Property="VerticalAlignment" Value="Bottom"/>
                             <Setter TargetName="Bar" Property="Margin" Value="12,0,12,2"/>
+                            <Setter TargetName="Icon" Property="Visibility" Value="Collapsed"/>
                         </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -250,6 +258,42 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.5"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Галочка (этап 11, кеш и мусор): квадрат в цветах темы, текст рядом - основным цветом (чёрный системный CheckBox
+         на тёмных темах не читался - закон читаемости 30.10). -->
+    <Style x:Key="Tick" TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <Border x:Name="Box" Width="20" Height="20" CornerRadius="4" BorderThickness="1.5" Margin="0,1,8,0" VerticalAlignment="Top"
+                                Background="{DynamicResource GlassBg}" BorderBrush="{DynamicResource GlassBorder}">
+                            <Path x:Name="Mark" Data="M 4,10 L 8,14 L 16,5" Stroke="{DynamicResource TextPrimary}" StrokeThickness="2.2"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed"/>
+                        </Border>
+                        <ContentPresenter VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource GlassBgHover}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

@@ -51,6 +51,11 @@
                                FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource TitleText}"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button x:Name="HelpButton" Style="{StaticResource PillButton}" Margin="0,6,8,0" Padding="10,4"
+                            WindowChrome.IsHitTestVisibleInChrome="True" Command="{Binding ToggleHelpCommand}"
+                            ToolTip="{Binding [Help.Hint], Source={x:Static s:Loc.Instance}}">
+                        <TextBlock Text="&#xE897;" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center"/>
+                    </Button>
                     <Button x:Name="AdminButton" Style="{StaticResource PillButton}" Margin="0,6,8,0" Padding="10,4"
                             WindowChrome.IsHitTestVisibleInChrome="True" Click="OnRestartAdmin"
                             ToolTip="{Binding [Admin.Restart.Hint], Source={x:Static s:Loc.Instance}}">
@@ -117,17 +122,19 @@
                 </Grid.RowDefinitions>
 
                 <WrapPanel x:Name="Nav" Grid.Row="1" Orientation="Vertical" Margin="0,0,12,0">
-                    <RadioButton x:Name="NavOverview" Style="{StaticResource NavButton}" GroupName="nav" Tag="Overview" Checked="OnNav"
+                    <RadioButton x:Name="NavOverview" Style="{StaticResource NavButton}" GroupName="nav" Tag="Overview" Checked="OnNav" c:NavIcon.Glyph="&#xE9D9;"
                                  Content="{Binding [Nav.Overview], Source={x:Static s:Loc.Instance}}"/>
-                    <RadioButton x:Name="NavHardware" Style="{StaticResource NavButton}" GroupName="nav" Tag="Hardware" Checked="OnNav"
+                    <RadioButton x:Name="NavHardware" Style="{StaticResource NavButton}" GroupName="nav" Tag="Hardware" Checked="OnNav" c:NavIcon.Glyph="&#xE950;"
                                  Content="{Binding [Nav.Hardware], Source={x:Static s:Loc.Instance}}"/>
-                    <RadioButton x:Name="NavSensors" Style="{StaticResource NavButton}" GroupName="nav" Tag="Sensors" Checked="OnNav"
+                    <RadioButton x:Name="NavSensors" Style="{StaticResource NavButton}" GroupName="nav" Tag="Sensors" Checked="OnNav" c:NavIcon.Glyph="&#xE9CA;"
                                  Content="{Binding [Nav.Sensors], Source={x:Static s:Loc.Instance}}"/>
-                    <RadioButton x:Name="NavPorts" Style="{StaticResource NavButton}" GroupName="nav" Tag="Ports" Checked="OnNav"
+                    <RadioButton x:Name="NavPorts" Style="{StaticResource NavButton}" GroupName="nav" Tag="Ports" Checked="OnNav" c:NavIcon.Glyph="&#xE88E;"
                                  Content="{Binding [Nav.Ports], Source={x:Static s:Loc.Instance}}"/>
-                    <RadioButton x:Name="NavTests" Style="{StaticResource NavButton}" GroupName="nav" Tag="Tests" Checked="OnNav"
+                    <RadioButton x:Name="NavDisk" Style="{StaticResource NavButton}" GroupName="nav" Tag="Disk" Checked="OnNav" c:NavIcon.Glyph="&#xEDA2;"
+                                 Content="{Binding [Nav.Disk], Source={x:Static s:Loc.Instance}}"/>
+                    <RadioButton x:Name="NavTests" Style="{StaticResource NavButton}" GroupName="nav" Tag="Tests" Checked="OnNav" c:NavIcon.Glyph="&#xE945;"
                                  Content="{Binding [Nav.Tests], Source={x:Static s:Loc.Instance}}"/>
-                    <RadioButton x:Name="NavReport" Style="{StaticResource NavButton}" GroupName="nav" Tag="Report" Checked="OnNav"
+                    <RadioButton x:Name="NavReport" Style="{StaticResource NavButton}" GroupName="nav" Tag="Report" Checked="OnNav" c:NavIcon.Glyph="&#xE8A5;"
                                  Content="{Binding [Nav.Report], Source={x:Static s:Loc.Instance}}"/>
                 </WrapPanel>
 
@@ -157,8 +164,28 @@
                     <v:HardwareView x:Name="HardwarePage" Grid.Row="1" DataContext="{Binding Hardware}"/>
                     <v:SensorsView x:Name="SensorsPage" Grid.Row="1" DataContext="{Binding Sensors}" Visibility="Collapsed"/>
                     <v:PortsView x:Name="PortsPage" Grid.Row="1" DataContext="{Binding Ports}" Visibility="Collapsed"/>
+                    <v:DiskView x:Name="DiskPage" Grid.Row="1" DataContext="{Binding Disk}" Visibility="Collapsed"/>
                     <v:TestsView x:Name="TestsPage" Grid.Row="1" DataContext="{Binding Tests}" Visibility="Collapsed"/>
                     <v:ReportView x:Name="ReportPage" Grid.Row="1" Visibility="Collapsed"/>
+                    <!-- Справка «Как пользоваться» (задание 79): поверх страницы справа, F1 / «?» / Esc -->
+                    <Border x:Name="HelpPanel" Grid.Row="1" Style="{StaticResource Flyout}" Padding="18,14" Margin="0,0,16,0" MaxWidth="440"
+                            HorizontalAlignment="Right" VerticalAlignment="Top" Panel.ZIndex="20"
+                            Visibility="{Binding HelpOpen, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding HelpTitle}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Style="{StaticResource PillButton}" Margin="12,0,0,0" Command="{Binding ToggleHelpCommand}"
+                                        Content="{Binding [Help.Close], Source={x:Static s:Loc.Instance}}"/>
+                            </Grid>
+                            <TextBlock Text="{Binding HelpText}" FontSize="14" TextWrapping="Wrap" LineHeight="21"/>
+                            <TextBlock Text="{Binding [Help.KeysTitle], Source={x:Static s:Loc.Instance}}" FontSize="14" FontWeight="SemiBold" Margin="0,12,0,4"/>
+                            <TextBlock Text="{Binding [Help.Keys], Source={x:Static s:Loc.Instance}}" FontSize="13.5" TextWrapping="Wrap" LineHeight="20"/>
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </Grid>
         </Grid>

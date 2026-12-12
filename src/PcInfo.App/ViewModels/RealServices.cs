@@ -1,3 +1,4 @@
+using System.IO;
 using PcInfo.Platform;
 
 namespace PcInfo.App.ViewModels;
@@ -22,6 +23,9 @@ public static class RealServices
             new UsbSource(),
             new BenchFileSystem(),
             Admin,
-            exePath) { FreeMemory = MemoryStatus.FreeBytes, Stats = () => new SystemStatsSource(), BenchHistoryPath = PcInfo.Core.Bench.BenchHistory.DefaultPath(), Gpu = new D3D11Bench(), Video = new MfVideoBench(), Dpc = new EtwDpcSource(Admin) };
+            exePath) { FreeMemory = MemoryStatus.FreeBytes, Stats = () => new SystemStatsSource(), BenchHistoryPath = PcInfo.Core.Bench.BenchHistory.DefaultPath(), Gpu = new D3D11Bench(), Video = new MfVideoBench(), Dpc = new EtwDpcSource(Admin),
+                FastScan = (root, p, ct) => MftScanner.Applies(root, Admin()) ? MftScanner.TryScan(root, p, ct) : null,
+                Recycler = new ShellRecycler(), RecycleBinSize = ShellRecycler.RecycleBinSize,
+                DiskCacheDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PcInfo", "diskscan") };
     }
 }

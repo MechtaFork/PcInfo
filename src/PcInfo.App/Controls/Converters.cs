@@ -67,3 +67,12 @@ public sealed class EqualsToVisibilityConverter : IValueConverter
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
+
+/// <summary>Категория файла («video», «dir», ...) - заливка квадратика, как на карте-плитках.</summary>
+public sealed class CategoryToBrushConverter : System.Windows.Data.IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
+        value as string == "dir" ? System.Windows.Media.Brushes.Transparent : TreemapView.FillOf(value as string ?? "other");
+
+    public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) => throw new NotSupportedException();
+}

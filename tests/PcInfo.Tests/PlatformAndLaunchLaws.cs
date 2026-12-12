@@ -152,9 +152,12 @@ public class LaunchLaws
             Assert.True(p.ExitCode == 0, $"запуск {i + 1}: код {p.ExitCode}\n{output.Result}");
             Assert.Matches(new Regex(@"smoke: sections=7"), output.Result);
             times.Add(sw.Elapsed.TotalSeconds);
-            handles.Add(Process.GetCurrentProcess().HandleCount);
+            // хэндлы самой программы в конце запуска (раньше мерились хэндлы процесса законов - их шевелят параллельные законы)
+            handles.Add(int.Parse(Regex.Match(output.Result, @"handles=(\d+)").Groups[1].Value));
         }
-        Assert.True(handles[^1] - handles[Math.Min(2, handles.Count - 1)] < 40, "хэндлы: " + string.Join(",", handles));
+        // каждый запуск - новый процесс: число хэндлов программы от запуска к запуску не растёт (кеш, файлы, история)
+        var k = Math.Max(1, Math.Min(5, handles.Count / 3));
+        Assert.True(handles.TakeLast(k).Min() - handles.Skip(1).Take(k).Max() < 40, "хэндлы: " + string.Join(",", handles));
         Assert.True(times.Skip(1).Max() < 60, "время: " + string.Join(",", times.Select(t => t.ToString("F1"))));
     }
 }

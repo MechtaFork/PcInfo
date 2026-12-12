@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Media;
@@ -29,6 +30,9 @@ public partial class MainWindow : Window
         _persist = persistPlacement;
         // Данные - корню, а не окну: законы вида раскладывают корень отдельно от окна.
         Root.DataContext = vm;
+        PreviewKeyDown += OnKeys;
+        // первое открытие: справка «Как пользоваться» уже открыта (окно в законах не показывается - там её нет)
+        Loaded += (_, _) => { if (!_vm.HelpSeen) _vm.HelpOpen = true; };
         ReportPage.DataContext = vm;
         NavHardware.IsChecked = true;
         // Снег и иней - за карточками, но не под текстом, стоящим прямо на фоне окна (заголовок, навигация, шапка страницы).
@@ -129,6 +133,7 @@ public partial class MainWindow : Window
         HardwarePage.Visibility = _vm.Page == AppPage.Hardware ? Visibility.Visible : Visibility.Collapsed;
         SensorsPage.Visibility = _vm.Page == AppPage.Sensors ? Visibility.Visible : Visibility.Collapsed;
         PortsPage.Visibility = _vm.Page == AppPage.Ports ? Visibility.Visible : Visibility.Collapsed;
+        DiskPage.Visibility = _vm.Page == AppPage.Disk ? Visibility.Visible : Visibility.Collapsed;
         TestsPage.Visibility = _vm.Page == AppPage.Tests ? Visibility.Visible : Visibility.Collapsed;
         ReportPage.Visibility = _vm.Page == AppPage.Report ? Visibility.Visible : Visibility.Collapsed;
         RefreshButton.Visibility = _vm.Page is AppPage.Hardware or AppPage.Ports ? Visibility.Visible : Visibility.Collapsed;
@@ -138,6 +143,7 @@ public partial class MainWindow : Window
             AppPage.Overview => NavOverview,
             AppPage.Sensors => NavSensors,
             AppPage.Ports => NavPorts,
+            AppPage.Disk => NavDisk,
             AppPage.Tests => NavTests,
             AppPage.Report => NavReport,
             _ => NavHardware,
@@ -179,6 +185,38 @@ public partial class MainWindow : Window
     {
         ThemePopup.IsOpen = false;
         if (sender is Button { Tag: string id }) _vm.SetTheme(id);
+    }
+
+    /// <summary>
+    /// Клавиши (задание 79): Ctrl+1..7 - страницы, F1 - справка, Esc - закрыть справку, F5 - обновить (на «Месте на
+    /// диске» - сканировать), Ctrl+Shift+C - копировать страницу текстом.
+    /// </summary>
+    private void OnKeys(object sender, KeyEventArgs e)
+    {
+        if (HandleKey(e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers)) e.Handled = true;
+    }
+
+    /// <summary>Обработать клавишу (законы зовут напрямую). Вернуть, обработана ли.</summary>
+    public bool HandleKey(Key key, ModifierKeys mods)
+    {
+        var ctrl = (mods & ModifierKeys.Control) != 0;
+        var shift = (mods & ModifierKeys.Shift) != 0;
+        if (ctrl && !shift && key is >= Key.D1 and <= Key.D7 or >= Key.NumPad1 and <= Key.NumPad7)
+        {
+            _vm.Page = (AppPage)(key >= Key.NumPad1 ? key - Key.NumPad1 : key - Key.D1);
+            ShowPage();
+            return true;
+        }
+        if (key == Key.F1 && mods == ModifierKeys.None) { _vm.ToggleHelp(); return true; }
+        if (key == Key.Escape && _vm.HelpOpen) { _vm.HelpOpen = false; return true; }
+        if (key == Key.F5 && mods == ModifierKeys.None)
+        {
+            if (_vm.Page == AppPage.Disk) { if (!_vm.Disk.IsBusy) _ = _vm.Disk.ScanAsync(); }
+            else if (_vm.RefreshCommand.CanExecute(null)) _vm.RefreshCommand.Execute(null);
+            return true;
+        }
+        if (ctrl && shift && key == Key.C && _vm.Page is AppPage.Hardware or AppPage.Ports) { OnCopy(this, new RoutedEventArgs()); return true; }
+        return false;
     }
 
     private void OnCopy(object sender, RoutedEventArgs e) =>
@@ -269,7 +307,8 @@ public partial class MainWindow : Window
                 Console.WriteLine($"smoke: page {page} {sw.ElapsedMilliseconds} ms");
             }
             var ok = _vm.Hardware.Sections.Count > 0;
-            Console.WriteLine($"smoke: sections={_vm.Hardware.Sections.Count} usb={_vm.Ports.UsbRows.Count} ports={_vm.Ports.ListeningRows.Count} sensors={_vm.Sensors.History.SeriesCount}");
+            using (var self = Process.GetCurrentProcess())
+                Console.WriteLine($"smoke: sections={_vm.Hardware.Sections.Count} usb={_vm.Ports.UsbRows.Count} ports={_vm.Ports.ListeningRows.Count} sensors={_vm.Sensors.History.SeriesCount} handles={self.HandleCount}");
             Close();
             Application.Current.Shutdown(ok ? 0 : 1);
         };

@@ -31,7 +31,8 @@ internal sealed class UiHarness
 
     public static AppServices Services(HardwareSources hw, DemoSensorSource? sensors = null) =>
         new(() => hw, () => sensors ?? new DemoSensorSource(5), new DemoPortSource(), new DemoPortSource(), new DemoUsbSource(),
-            new FakeBenchFileSystem(), () => false, "PcInfo.exe") { LiveSensors = false, Stats = () => new DemoSystemStats(), Gpu = new FakeGpuBench(), Video = new FakeVideoBench() };
+            new FakeBenchFileSystem(), () => false, "PcInfo.exe") { LiveSensors = false, Stats = () => new DemoSystemStats(), Gpu = new FakeGpuBench(), Video = new FakeVideoBench(),
+              Drives = () => new[] { "C:\\", "D:\\" }, Env = _ => null }; // диск: без настоящих мест кеша и Корзины
 
     /// <summary>Собрать окно и наполнить все страницы (вызывать на WPF-потоке).</summary>
     static UiHarness() => PcInfo.App.Views.TestsView.OffscreenScenes = true; // окна сцен - за краем экрана
@@ -149,6 +150,12 @@ internal static class ViewChecks
         return r;
     }
 
+    private static bool IsInside(DependencyObject d, DependencyObject outer)
+    {
+        for (var p = d; p is not null; p = VisualTreeHelper.GetParent(p)) if (p == outer) return true;
+        return false;
+    }
+
     public static List<TextInfo> Texts(FrameworkElement root)
     {
         var list = new List<TextInfo>();
@@ -208,10 +215,11 @@ internal static class ViewChecks
         return Color.FromRgb((byte)(((best >> 12) & 63) << 2), (byte)(((best >> 6) & 63) << 2), (byte)((best & 63) << 2));
     }
 
-    public static List<string> Problems(FrameworkElement root, BitmapSource bmp, string where)
+    /// <summary>Проблемы вида; <paramref name="only"/> - проверять только тексты внутри этого элемента (слой поверх страницы).</summary>
+    public static List<string> Problems(FrameworkElement root, BitmapSource bmp, string where, FrameworkElement? only = null)
     {
         var problems = new List<string>();
-        var texts = Texts(root);
+        var texts = only is null ? Texts(root) : Texts(root).Where(t => IsInside(t.Block, only)).ToList();
         int w = bmp.PixelWidth, h = bmp.PixelHeight, stride = w * 4;
         var px = new byte[stride * h];
         bmp.CopyPixels(px, stride, 0);
@@ -254,7 +262,7 @@ internal static class ViewChecks
         // Кнопка поверх чужого текста (заголовок окна под кнопками в узком окне).
         var buttons = new List<(System.Windows.Controls.Primitives.ButtonBase B, Rect R)>();
         var st = new Stack<DependencyObject>();
-        st.Push(root);
+        st.Push(only ?? root);
         while (st.Count > 0)
         {
             var d = st.Pop();

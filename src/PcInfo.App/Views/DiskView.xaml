@@ -1,0 +1,264 @@
+<UserControl x:Class="PcInfo.App.Views.DiskView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:PcInfo.App.Services"
+             xmlns:c="clr-namespace:PcInfo.App.Controls"
+             x:Name="Root">
+    <UserControl.Resources>
+        <Style x:Key="List" TargetType="ListBox">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="MaxHeight" Value="420"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+            <Setter Property="c:ScrollChain.IsEnabled" Value="True"/>
+            <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
+            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Focusable" Value="False"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <ContentPresenter/>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Head" TargetType="TextBlock" BasedOn="{StaticResource Label}">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,10,4"/>
+        </Style>
+        <Style x:Key="Num" TargetType="TextBlock" BasedOn="{StaticResource Value}">
+            <Setter Property="TextAlignment" Value="Right"/>
+            <Setter Property="Margin" Value="10,0,0,0"/>
+        </Style>
+        <!-- Крупные файлы, папки, расширения: квадратик цвета карты, имя и путь, два числа справа -->
+        <DataTemplate x:Key="BigRow">
+            <Grid Margin="0,3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="22"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto" MinWidth="86"/>
+                    <ColumnDefinition Width="Auto" MinWidth="86"/>
+                </Grid.ColumnDefinitions>
+                <Border Width="12" Height="12" CornerRadius="2" VerticalAlignment="Top" Margin="0,4,0,0" HorizontalAlignment="Left"
+                        Background="{Binding Category, Converter={StaticResource CategoryBrush}}"/>
+                <StackPanel Grid.Column="1">
+                    <TextBlock Style="{StaticResource Value}" Text="{Binding A}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                    <TextBlock Style="{StaticResource Label}" FontSize="13" Text="{Binding Note}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                               Visibility="{Binding Note, Converter={StaticResource NullToCollapsed}}"/>
+                </StackPanel>
+                <TextBlock Grid.Column="2" Style="{StaticResource Num}" Text="{Binding B}"/>
+                <TextBlock Grid.Column="3" Style="{StaticResource Num}" Text="{Binding C}"/>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <StackPanel Margin="0,0,8,12">
+            <!-- Что сканировать -->
+            <Border x:Name="ScanCard" Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Disk.What], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [Disk.Note], Source={x:Static s:Loc.Instance}}"/>
+                    <WrapPanel>
+                        <ItemsControl ItemsSource="{Binding Targets}" Focusable="False">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <RadioButton Style="{StaticResource Chip}" GroupName="disktarget" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=OneWay}" ToolTip="{Binding Key}"
+                                                 Command="{Binding DataContext.SelectTargetCommand, ElementName=Root}" CommandParameter="{Binding}"
+                                                 IsEnabled="{Binding DataContext.IsBusy, ElementName=Root, Converter={StaticResource Not}}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Style="{StaticResource PillButton}" Margin="0,0,6,6" Click="OnFolder"
+                                IsEnabled="{Binding IsBusy, Converter={StaticResource Not}}" Content="{Binding [Disk.Folder], Source={x:Static s:Loc.Instance}}"/>
+                    </WrapPanel>
+                    <WrapPanel Margin="0,6,0,0">
+                        <Button Style="{StaticResource AccentButton}" Margin="0,0,8,8" Command="{Binding ScanCommand}"
+                                IsEnabled="{Binding IsBusy, Converter={StaticResource Not}}" Content="{Binding [Disk.Scan], Source={x:Static s:Loc.Instance}}"/>
+                        <Button Style="{StaticResource PillButton}" Margin="0,0,8,8" Command="{Binding CancelCommand}"
+                                Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}" Content="{Binding [Disk.Cancel], Source={x:Static s:Loc.Instance}}"/>
+                        <Button Style="{StaticResource PillButton}" Margin="0,0,8,8" Click="OnExportCsv"
+                                Visibility="{Binding HasResult, Converter={StaticResource BoolToVis}}" IsEnabled="{Binding IsBusy, Converter={StaticResource Not}}"
+                                Content="{Binding [Disk.ExportCsv], Source={x:Static s:Loc.Instance}}"/>
+                        <Button Style="{StaticResource PillButton}" Margin="0,0,8,8" Click="OnExportHtml"
+                                Visibility="{Binding HasResult, Converter={StaticResource BoolToVis}}" IsEnabled="{Binding IsBusy, Converter={StaticResource Not}}"
+                                Content="{Binding [Disk.ExportHtml], Source={x:Static s:Loc.Instance}}"/>
+                    </WrapPanel>
+                    <ProgressBar Height="4" IsIndeterminate="{Binding IsScanning}" Margin="0,0,0,6"
+                                 Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Style="{StaticResource Label}" Text="{Binding Status}" TextWrapping="Wrap"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,4,0,0" Text="{Binding DeniedText}"
+                               Visibility="{Binding DeniedText, Converter={StaticResource NullToCollapsed}}"/>
+                </StackPanel>
+            </Border>
+
+            <StackPanel Visibility="{Binding HasResult, Converter={StaticResource BoolToVis}}">
+                <!-- Дерево папок -->
+                <Border x:Name="TreeCard" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionTitle}" Margin="0,0,0,8" Text="{Binding [Disk.Tree], Source={x:Static s:Loc.Instance}}"/>
+                        <ListBox Style="{StaticResource List}" ItemsSource="{Binding Tree}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border x:Name="Row" Background="Transparent" CornerRadius="4" Padding="4,2" MouseLeftButtonDown="OnTreeRow">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="{Binding Indent, Converter={StaticResource ToGridLength}}"/>
+                                                <ColumnDefinition Width="24"/>
+                                                <ColumnDefinition Width="20"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto" MinWidth="84"/>
+                                                <ColumnDefinition Width="120"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="Arrow" Grid.Column="1" Style="{StaticResource Label}" FontFamily="{StaticResource IconFont}" FontSize="13"
+                                                       VerticalAlignment="Center" HorizontalAlignment="Left" Text="&#xE76C;" Visibility="Hidden"/>
+                                            <Border Grid.Column="2" Width="12" Height="12" CornerRadius="2" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                    Background="{Binding Category, Converter={StaticResource CategoryBrush}}"/>
+                                            <TextBlock x:Name="Name" Grid.Column="3" Style="{StaticResource Value}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                                            <TextBlock Grid.Column="4" Style="{StaticResource Num}" Text="{Binding SizeText}"/>
+                                            <Grid Grid.Column="5" Margin="12,0,0,0">
+                                                <ProgressBar Minimum="0" Maximum="1" Value="{Binding Share, Mode=OneWay}" Height="8" VerticalAlignment="Center"
+                                                             Visibility="{Binding IsMore, Converter={StaticResource BoolToCollapsedInverse}}" Margin="0,0,52,0"/>
+                                                <TextBlock Style="{StaticResource Label}" FontSize="13" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding ShareText}"/>
+                                            </Grid>
+                                        </Grid>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding CanExpand}" Value="True">
+                                            <Setter TargetName="Arrow" Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                            <Setter TargetName="Arrow" Property="Text" Value="&#xE70D;"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource GlassBgStrong}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsMore}" Value="True">
+                                            <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+                </Border>
+
+                <!-- Карта-плитки -->
+                <Border x:Name="MapCard" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Disk.Map], Source={x:Static s:Loc.Instance}}"/>
+                            <Button Grid.Column="1" Style="{StaticResource PillButton}" Command="{Binding MapUpCommand}"
+                                    Content="{Binding [Disk.Up], Source={x:Static s:Loc.Instance}}"/>
+                        </Grid>
+                        <TextBlock Style="{StaticResource Label}" FontSize="13" Margin="0,0,0,6" Text="{Binding MapRoot.Path}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                        <c:TreemapView x:Name="Map" Height="380" Root="{Binding MapRoot}" Selected="{Binding Selected}"/>
+                        <TextBlock Style="{StaticResource Label}" Margin="0,6,0,0" Text="{Binding HoverText}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                                   Visibility="{Binding HoverText, Converter={StaticResource NullToCollapsed}}"/>
+                        <TextBlock Style="{StaticResource NoteText}" Margin="0,6,0,0" Text="{Binding [Disk.MapHint], Source={x:Static s:Loc.Instance}}"
+                                   Visibility="{Binding HoverText, Converter={StaticResource NullToVisible}}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Расширения -->
+                <Border x:Name="ExtCard" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionTitle}" Margin="0,0,0,8" Text="{Binding [Disk.Exts], Source={x:Static s:Loc.Instance}}"/>
+                        <Grid Margin="0,0,0,2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="22"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto" MinWidth="86"/>
+                                <ColumnDefinition Width="Auto" MinWidth="86"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="1" Style="{StaticResource Head}" Text="{Binding [Disk.Col.Ext], Source={x:Static s:Loc.Instance}}"/>
+                            <TextBlock Grid.Column="2" Style="{StaticResource Head}" TextAlignment="Right" Margin="10,0,0,4" Text="{Binding [Disk.Col.Size], Source={x:Static s:Loc.Instance}}"/>
+                            <TextBlock Grid.Column="3" Style="{StaticResource Head}" TextAlignment="Right" Margin="10,0,0,4" Text="{Binding [Disk.Col.Files], Source={x:Static s:Loc.Instance}}"/>
+                        </Grid>
+                        <ListBox Style="{StaticResource List}" ItemsSource="{Binding Exts}" ItemTemplate="{StaticResource BigRow}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Самые большие файлы и папки -->
+                <Border x:Name="FilesCard" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionTitle}" Margin="0,0,0,8" Text="{Binding [Disk.LargestFiles], Source={x:Static s:Loc.Instance}}"/>
+                        <ListBox Style="{StaticResource List}" ItemsSource="{Binding LargestFiles}" ItemTemplate="{StaticResource BigRow}"/>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="DirsCard" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionTitle}" Margin="0,0,0,8" Text="{Binding [Disk.LargestDirs], Source={x:Static s:Loc.Instance}}"/>
+                        <ListBox Style="{StaticResource List}" ItemsSource="{Binding LargestDirs}" ItemTemplate="{StaticResource BigRow}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Дубликаты -->
+                <Border x:Name="DupCard" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Disk.Dups], Source={x:Static s:Loc.Instance}}"/>
+                        <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [Disk.DupsNote], Source={x:Static s:Loc.Instance}}"/>
+                        <WrapPanel>
+                            <Button Style="{StaticResource PillButton}" Margin="0,0,8,8" Command="{Binding FindDuplicatesCommand}"
+                                    IsEnabled="{Binding IsBusy, Converter={StaticResource Not}}" Content="{Binding [Disk.Dups], Source={x:Static s:Loc.Instance}}"/>
+                        </WrapPanel>
+                        <ProgressBar Height="4" IsIndeterminate="{Binding DupBusy}" Margin="0,0,0,6" Visibility="{Binding DupBusy, Converter={StaticResource BoolToVis}}"/>
+                        <TextBlock Style="{StaticResource Label}" Text="{Binding DupStatus}" Visibility="{Binding DupStatus, Converter={StaticResource NullToCollapsed}}"/>
+                        <ListBox Style="{StaticResource List}" ItemsSource="{Binding DupRows}" ItemTemplate="{StaticResource BigRow}"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- Кеш и мусор: не зависит от скана -->
+            <Border x:Name="JunkCard" Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Disk.Junk], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [Disk.JunkNote], Source={x:Static s:Loc.Instance}}"/>
+                    <WrapPanel>
+                        <Button Style="{StaticResource PillButton}" Margin="0,0,8,8" Command="{Binding ScanJunkCommand}"
+                                IsEnabled="{Binding IsBusy, Converter={StaticResource Not}}" Content="{Binding [Disk.JunkScan], Source={x:Static s:Loc.Instance}}"/>
+                        <Button Style="{StaticResource AccentButton}" Margin="0,0,8,8" Command="{Binding RecycleCommand}" Content="{Binding RecycleText}"
+                                Visibility="{Binding RecycleText, Converter={StaticResource NullToCollapsed}}"/>
+                    </WrapPanel>
+                    <ProgressBar Height="4" IsIndeterminate="{Binding JunkBusy}" Margin="0,0,0,6" Visibility="{Binding JunkBusy, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Style="{StaticResource Label}" Text="{Binding JunkStatus}" Visibility="{Binding JunkStatus, Converter={StaticResource NullToCollapsed}}"/>
+                    <ItemsControl ItemsSource="{Binding JunkRows}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="30"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto" MinWidth="86"/>
+                                        <ColumnDefinition Width="Auto" MinWidth="104"/>
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox Style="{StaticResource Tick}" IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanCheck}"/>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Style="{StaticResource Value}" Text="{Binding A}"/>
+                                        <TextBlock Style="{StaticResource Label}" FontSize="13" Text="{Binding Note}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Style="{StaticResource Num}" Text="{Binding B}"/>
+                                    <TextBlock Grid.Column="3" Style="{StaticResource Num}" Text="{Binding C}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

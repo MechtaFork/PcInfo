@@ -8,7 +8,7 @@ using PcInfo.Core.Settings;
 
 namespace PcInfo.App.ViewModels;
 
-public enum AppPage { Overview, Hardware, Sensors, Ports, Tests, Report }
+public enum AppPage { Overview, Hardware, Sensors, Ports, Disk, Tests, Report }
 
 /// <summary>Главное окно: страницы, тема, язык, права, отчёт.</summary>
 public sealed partial class MainViewModel : ObservableObject, IDisposable
@@ -29,6 +29,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Sensors = new SensorsViewModel(services, () => _settings, SaveSettings);
         Overview = new OverviewViewModel(services, Sensors);
         Ports = new PortsViewModel(services);
+        Disk = new DiskViewModel(services);
         Tests = new TestsViewModel(services, () => _settings, SaveSettings);
         BenchHistory = new PcInfo.Core.Bench.BenchHistory(services.BenchHistoryPath);
         Stress = new StressViewModel(services, Sensors, BenchHistory);
@@ -69,6 +70,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public SensorsViewModel Sensors { get; }
     public OverviewViewModel Overview { get; }
     public PortsViewModel Ports { get; }
+
+    /// <summary>Этап 11: место на диске (как WinDirStat), кеш и мусор.</summary>
+    public DiskViewModel Disk { get; }
     public TestsViewModel Tests { get; }
     public StressViewModel Stress { get; }
     public PerfViewModel Perf { get; }
@@ -108,10 +112,32 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SettingsChanged?.Invoke(s);
     }
 
+    /// <summary>Справка «Как пользоваться» (F1, кнопка «?»): что на этой странице и клавиши; при первом запуске открыта.</summary>
+    [ObservableProperty] private bool _helpOpen;
+
+    public bool HelpSeen => _settings.HelpSeen;
+
+    public string HelpTitle => Strings.F("Help.Title", Loc.Instance.Lang, Strings.T("Nav." + Page, Loc.Instance.Lang));
+
+    public string HelpText => Strings.T("Help." + Page, Loc.Instance.Lang);
+
+    [RelayCommand]
+    public void ToggleHelp() => HelpOpen = !HelpOpen;
+
+    partial void OnHelpOpenChanged(bool value)
+    {
+        if (!value && !_settings.HelpSeen) SaveSettings(_settings with { HelpSeen = true });
+        OnPropertyChanged(nameof(HelpTitle));
+        OnPropertyChanged(nameof(HelpText));
+    }
+
     partial void OnPageChanged(AppPage value)
     {
+        OnPropertyChanged(nameof(HelpTitle));
+        OnPropertyChanged(nameof(HelpText));
         if (value == AppPage.Ports && !Ports.Loaded) _ = Ports.RefreshAsync();
         if (value == AppPage.Report) RebuildReport();
+        if (value == AppPage.Disk && !Disk.HasResult) Disk.LoadCached();
         if (value == AppPage.Tests) { History.Refresh(); FullRun.RefreshCard(); }
     }
 
@@ -186,6 +212,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Tests.Detach();
         Hardware.Detach();
         Ports.Detach();
+        Disk.Dispose();
         Overview.Dispose();
         Stress.Dispose();
         Gpu.Dispose();

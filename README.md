@@ -22,6 +22,7 @@ Code, tests and docs are written by Claude (Anthropic) in Claude Code. Ideas, te
 | Hardware | Processor (cores, threads, clocks, cache), graphics (video memory as in Task Manager, driver, display mode), memory (total, slots, every stick: size, speed, type, maker), disks (type, bus, health, SMART: temperature, wear, power-on hours), board and BIOS, monitors from EDID (model, diagonal, native resolution, refresh), Windows |
 | Sensors | Temperatures, load, clocks, fans, power, video memory; a chart of the chosen sensor (click the chart for the HH:MM:SS time and value of a point) and small charts for 5 minutes; a "To top" button in the long list; an overheat warning once per episode; limits for CPU, GPU, disks and board. Without administrator rights silent sensors show "-", not "0 MHz", and the CPU clock comes from Windows |
 | Ports and devices | USB tree: controller - hub - device, the name the device reports itself, port and hub ("port 3, hub 2, USB 2.0 port"), free ports, speed, power, problems; listening network ports (TCP/UDP, address, PID, program and path); connections on demand. View only: nothing is closed |
+| Disk usage | Like WinDirStat: a multi-threaded scan of a drive or folder (a whole NTFS drive as administrator reads the MFT file table, like WizTree), progress and Stop, inaccessible folders are skipped and marked; a folder tree by size with shares, a treemap (area is size, color is file type, double-click opens a folder), extensions, the largest files and folders, duplicates by SHA-256, the previous scan opens at once. Cache and junk separately: Temp, browser caches, Windows Update, shader caches, npm/pip/NuGet/Gradle, dumps, error reports, old installers in Downloads, logs - each explained; deletion goes to the Recycle Bin only, only what is checked, after a confirmation with the total. CSV and HTML export |
 | Tests | Full run with one button (about 10 minutes) and a quick run (30 s stress tests): an overall score card - a big number, CPU / memory / disk / GPU parts as bars and a comparison with the previous run. Scores are absolute, AnTuTu style: a test is work per second × a fixed weight, twice as fast gives twice the points, a part is the sum of its tests, the total is the sum of the parts. Every test has the same card: a note, a run button, a table (columns, numbers right-aligned, units in the header) and the previous run in gray under each number. CPU stress (integer, AVX2, mixed; 2/5/15/30 min or unlimited) with throttling and an explanation of "hotter at the start, then cooler" (fans ramp up late, boost at the start). CPU score on 1 core and all cores. L1/L2/L3 cache and RAM with vector loads. Memory stability. Latency: timer, thread gaps and driver DPCs via ETW (as administrator, per driver). DirectX 11 GPU: 3 real-time scenes (a night city with cars and a wet road, a field of Rubik cubes, a galaxy of 2.5 M particles) at 1080p and 1440p - visible in a window or full screen with FPS on top; FP32/FP64 and memory; GPU stress and combined stress. Blender-style ray tracing on CPU and GPU - one scene and one random generator. Video through Media Foundation: playback of 1/4/9 4K streams on the video engine and the CPU (frames, drops, video engine load), H.264 and H.265 encoding on the CPU and NVENC. Disk 1 MB and 4 KB at queue depth 1 and 32 with IOPS. History and comparison of any two runs; an HTML report with the same tables, and a PNG |
 | Report | "My PC" as a PNG image and Markdown text without serial numbers, MAC, UUID, user or computer name |
 
@@ -55,7 +56,7 @@ install it, it only shows whether it is installed.
 
 - `src/PcInfo.Core` - the core without WPF: parsing WMI, DXGI, registry and EDID answers, units, sections,
   sensor frame and history, overheat, Overview, port tables, USB tree and names, tests (stress, throttling, scores,
-  cache, stability, latency, disk, memory, full run, JSON history), reports and the privacy check.
+  cache, stability, latency, disk, memory, full run, JSON history), disk usage (tree, treemap, MFT parsing, cache and junk, duplicates), reports and the privacy check.
 - `src/PcInfo.Platform` - real Windows sources: WMI/CIM, DXGI, registry, display modes, LibreHardwareMonitorLib,
   PDH counters (CPU clock, disks), IP Helper, Configuration Manager and USB hubs, the unbuffered file (queue depth 32
   through own handles), DirectX 11 through Vortice (rendering into a texture, no window).
@@ -66,7 +67,7 @@ install it, it only shows whether it is installed.
 
 ## Checks
 
-283 xUnit laws: random and broken WMI answers never crash collection, EDID and port tables round-trip, units
+304 xUnit laws: random and broken WMI answers never crash collection, EDID and port tables round-trip, units
 and rounding, two hours of accelerated sensor history do not grow, one overheat warning per episode, a zero
 from a sensor without rights is "no data", sensor ids are unique, the memory test takes no more than chosen,
 stress stops within a fraction of a second, throttling on synthetic series, the history survives a broken file,
