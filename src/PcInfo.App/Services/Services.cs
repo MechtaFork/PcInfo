@@ -138,6 +138,17 @@ public static class SettingsStore
 
     public static void SaveWindow(WindowPlacement.Placement p) => Write("window.txt", WindowPlacement.Format(p));
 
+    /// <summary>Место мини-окна датчиков (П-611): тот же формат, что у главного окна, свой файл.</summary>
+    public static WindowPlacement.Placement? LoadMini()
+    {
+        var path = FilePath("mini.txt");
+        if (path is null) return null;
+        try { return File.Exists(path) ? WindowPlacement.Parse(File.ReadAllText(path)) : null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    public static void SaveMini(WindowPlacement.Placement p) => Write("mini.txt", WindowPlacement.Format(p));
+
     /// <summary>Запись через временный файл: убитый посреди записи процесс оставит старый файл.</summary>
     private static void Write(string name, string text)
     {

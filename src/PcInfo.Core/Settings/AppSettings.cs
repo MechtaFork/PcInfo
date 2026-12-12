@@ -68,7 +68,8 @@ public sealed record Thresholds(double Cpu, double Gpu, double Storage, double B
 /// берётся исходное. Испорченный файл не роняет запуск (закон SettingsLaws).
 /// </summary>
 /// <param name="Fx">Эффекты темы (снег, иней, развёртка) включены; выключатель один на все темы.</param>
-public sealed record AppSettings(string Theme, Lang Language, Thresholds Limits, string? DiskFolder, int DiskSizeMb, bool Fx = true, bool HelpSeen = false)
+/// <param name="TrayAlerts">П-611 (В-23, «Вариант 2»): значок в трее только для оповещений о перегреве; по умолчанию выключен.</param>
+public sealed record AppSettings(string Theme, Lang Language, Thresholds Limits, string? DiskFolder, int DiskSizeMb, bool Fx = true, bool HelpSeen = false, bool TrayAlerts = false)
 {
     public static readonly int[] DiskSizes = { 64, 256, 1024, 4096 };
 
@@ -93,6 +94,7 @@ public sealed record AppSettings(string Theme, Lang Language, Thresholds Limits,
                 case "lang": s = s with { Language = Strings.ParseLang(val) }; break;
                 case "fx": s = s with { Fx = val != "0" }; break;
                 case "help.seen": s = s with { HelpSeen = val == "1" }; break;
+                case "tray.alerts": s = s with { TrayAlerts = val == "1" }; break;
                 case "limit.cpu": limits = limits with { Cpu = Num(limits.Cpu) }; break;
                 case "limit.gpu": limits = limits with { Gpu = Num(limits.Gpu) }; break;
                 case "limit.storage": limits = limits with { Storage = Num(limits.Storage) }; break;
@@ -116,6 +118,7 @@ public sealed record AppSettings(string Theme, Lang Language, Thresholds Limits,
             "lang=" + (Language == Lang.En ? "en" : "ru"),
             "fx=" + (Fx ? "1" : "0"),
             "help.seen=" + (HelpSeen ? "1" : "0"),
+            "tray.alerts=" + (TrayAlerts ? "1" : "0"),
             "limit.cpu=" + N(Limits.Cpu),
             "limit.gpu=" + N(Limits.Gpu),
             "limit.storage=" + N(Limits.Storage),

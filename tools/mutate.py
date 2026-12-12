@@ -342,6 +342,25 @@ MUTANTS = [
     (CORE + 'Hardware/Drivers.cs', '            if (string.IsNullOrWhiteSpace(name)) continue;\n', '            name ??= "";\n', 'Stage611Laws', 'драйвер без имени строкой'),
     (CORE + 'Hardware/Drivers.cs', 'd.Signed == false ? Strings.T("Drv.Unsigned", lang) : null', 'null', 'Stage611Laws', 'неподписанный драйвер без пометки'),
     (APP + 'ViewModels/HardwareViewModel.cs', 'Sections = _drivers is null ? list : list.Append(Drivers.Section(_drivers, _driversStatus, Loc.Instance.Lang)).ToList();', 'Sections = list;', 'Stage611Laws', 'раздела драйверов нет на странице'),
+    # П-611 (В-23, «Вариант 2»): трей только для оповещений о перегреве и мини-окно датчиков поверх игр
+    (CORE + 'Settings/AppSettings.cs', 'case "tray.alerts": s = s with { TrayAlerts = val == "1" }; break;', 'case "tray.alerts": s = s with { TrayAlerts = val != "0" }; break;', 'Stage611bLaws', 'мусор включает трей'),
+    (CORE + 'Settings/AppSettings.cs', '            "tray.alerts=" + (TrayAlerts ? "1" : "0"),\n', '', 'Stage611bLaws', 'трей не запоминается'),
+    (CORE + 'Settings/AppSettings.cs', 'bool HelpSeen = false, bool TrayAlerts = false)', 'bool HelpSeen = false, bool TrayAlerts = true)', 'Stage611bLaws', 'трей включён по умолчанию'),
+    (APP + 'Services/TrayAlerts.cs', '        if (_icon is null) return;\n', '        _icon ??= _make();\n', 'Stage611bLaws', 'оповещение при выключенном трее'),
+    (APP + 'Services/TrayAlerts.cs', 'if (value && _icon is null)', 'if (value)', 'Stage611bLaws', 'повторное включение плодит значки'),
+    (APP + 'Services/TrayAlerts.cs', '{ _icon.Clicked -= OnClicked; _icon.Dispose(); _icon = null; }', '{ _icon.Dispose(); _icon = null; }', 'Stage611bLaws', 'старый значок открывает окно'),
+    (APP + 'Services/TrayAlerts.cs', 'private void OnClicked() => Open?.Invoke();', 'private void OnClicked() { }', 'Stage611bLaws', 'щелчок по оповещению ничего не открывает'),
+    (CORE + 'Sensors/MiniSensors.cs', ' && !SensorRules.IsThreshold(r.Name)', '', 'Stage611bLaws', 'мини-окно берёт пороги паспорта NVMe'),
+    (CORE + 'Sensors/MiniSensors.cs', 'r.Value is double v && double.IsFinite(v)', 'r.Value is double v', 'Stage611bLaws', 'мини-окно берёт NaN'),
+    (CORE + 'Sensors/MiniSensors.cs', 't >= limit));', 't > limit));', 'Stage611bLaws', 'ровно на пороге не горячо'),
+    (CORE + 'Sensors/MiniSensors.cs', 'return total?.Value ?? cpu.Average(r => r.Value!.Value);', 'return cpu.Max(r => r.Value!.Value);', 'Stage611bLaws', 'загрузка процессора - максимум ядра'),
+    (CORE + 'Sensors/MiniSensors.cs', 'Math.Clamp(x, 0, 100).ToString(', 'x.ToString(', 'Stage611bLaws', 'загрузка больше 100 %'),
+    (CORE + 'Sensors/MiniSensors.cs', 'Temp("disk.temp", Max(DeviceKind.Storage, SensorKind.Temperature), limits.Storage);', 'Temp("disk.temp", Max(DeviceKind.Storage, SensorKind.Temperature), limits.Cpu);', 'Stage611bLaws', 'диск по порогу процессора'),
+    (APP + 'Views/MiniSensorsWindow.cs', '            _vm.Applied -= OnFrame;\n', '', 'Stage611bLaws', 'закрытое мини-окно слушает кадры'),
+    (APP + 'Views/MiniSensorsWindow.cs', '        Topmost = true;\n', '', 'Stage611bLaws', 'мини-окно не поверх'),
+    (APP + 'Views/MiniSensorsWindow.cs', 'if (r.Hot) value.SetResourceReference(TextBlock.ForegroundProperty, "Danger");', '', 'Stage611bLaws', 'горячее без цвета'),
+    (APP + 'MainWindow.xaml.cs', '        if (Mini is not null) { Mini.Activate(); return; }\n', '', 'Stage611bLaws', 'второе мини-окно'),
+    (APP + 'ViewModels/SensorsViewModel.cs', '            if (value == _settings().TrayAlerts) return;\n', '', 'Stage611bLaws', 'выключатель трея шлёт повторы'),
 ]
 
 

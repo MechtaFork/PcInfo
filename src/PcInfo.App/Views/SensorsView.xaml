@@ -63,6 +63,9 @@
                         <Button Style="{StaticResource PillButton}" Margin="0,0,6,0" Click="OnSaveLog" ToolTip="{Binding LogStatus}"
                                 Visibility="{Binding LogStatus, Converter={StaticResource NullToCollapsed}}"
                                 Content="{Binding [Sensors.Log.Save], Source={x:Static s:Loc.Instance}}"/>
+                        <Button x:Name="MiniButton" Style="{StaticResource PillButton}" Margin="0,0,6,0" VerticalAlignment="Top" Command="{Binding OpenMiniCommand}"
+                                Content="{Binding [Mini.Open], Source={x:Static s:Loc.Instance}}"
+                                ToolTip="{Binding [Mini.OpenTip], Source={x:Static s:Loc.Instance}}"/>
                         <Button Style="{StaticResource PillButton}" VerticalAlignment="Top" Command="{Binding TogglePauseCommand}">
                             <Grid>
                                 <TextBlock Text="{Binding [Sensors.Pause], Source={x:Static s:Loc.Instance}}"
@@ -188,6 +191,9 @@
                         <Button Style="{StaticResource AccentButton}" Margin="0,0,0,8" Command="{Binding ApplyLimitsCommand}"
                                 Content="{Binding [Sensors.Apply], Source={x:Static s:Loc.Instance}}"/>
                     </WrapPanel>
+                    <CheckBox x:Name="TrayAlertsBox" Margin="0,4,0,0" IsChecked="{Binding TrayAlerts, Mode=TwoWay}"
+                              Content="{Binding [Tray.Alerts], Source={x:Static s:Loc.Instance}}"
+                              ToolTip="{Binding [Tray.AlertsTip], Source={x:Static s:Loc.Instance}}"/>
                 </StackPanel>
             </Border>
         </StackPanel>

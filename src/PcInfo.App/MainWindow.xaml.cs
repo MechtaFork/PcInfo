@@ -54,6 +54,13 @@ public partial class MainWindow : Window
         vm.PropertyChanged += OnVmChanged;
         vm.Tasks.PropertyChanged += OnTasksChanged;
         vm.Sensors.Alert += _ => { if (!_smoke) SystemSounds.Exclamation.Play(); };
+        // П-611 (В-23, «Вариант 2»): значок в трее только для оповещений о перегреве (выключатель в «Датчиках») и мини-окно
+        Tray = new TrayAlerts(TrayFactory ?? (() => new WinTrayIcon()));
+        Tray.Open += () => { _vm.Page = AppPage.Sensors; if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Activate(); };
+        vm.Sensors.Alert += a => Tray.OnAlert(a, Loc.Instance.Lang);
+        vm.Sensors.TrayAlertsChanged += on => Tray.Enabled = on && !_smoke;
+        vm.Sensors.MiniRequested += OpenMini;
+        Loaded += (_, _) => Tray.Enabled = vm.Sensors.TrayAlerts && !_smoke;
         _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); vm.Toast = ""; };
         AddHandler(SensorsView.RestartAdminEvent, new RoutedEventHandler((_, _) => RestartAsAdmin()));
         SizeChanged += (_, e) => ApplyLayout(e.NewSize.Width);
@@ -356,8 +363,24 @@ public partial class MainWindow : Window
         if (p.Maximized) WindowState = WindowState.Maximized;
     }
 
+    /// <summary>Трей оповещений о перегреве (законы подставляют фабрику без настоящего значка).</summary>
+    public TrayAlerts Tray { get; }
+    public static Func<ITrayIcon>? TrayFactory { get; set; }
+    public Views.MiniSensorsWindow? Mini { get; private set; }
+
+    /// <summary>Одно мини-окно на программу: повторное нажатие поднимает уже открытое.</summary>
+    public void OpenMini()
+    {
+        if (Mini is not null) { Mini.Activate(); return; }
+        Mini = new Views.MiniSensorsWindow(_vm.Sensors, persist: _persist);
+        Mini.Closed += (_, _) => Mini = null;
+        Mini.Show();
+    }
+
     private void OnClosing(object? sender, CancelEventArgs e)
     {
+        Mini?.Close();
+        Tray.Dispose();
         if (_persist)
         {
             var r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;

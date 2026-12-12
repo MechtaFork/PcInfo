@@ -287,6 +287,30 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
         Log.Recording = Logging;
     }
 
+    /// <summary>П-611 (В-23, «Вариант 2»): значок в трее только для оповещений о перегреве; запоминается, по умолчанию выключен.</summary>
+    public bool TrayAlerts
+    {
+        get => _settings().TrayAlerts;
+        set
+        {
+            if (value == _settings().TrayAlerts) return;
+            _save(_settings() with { TrayAlerts = value });
+            OnPropertyChanged();
+            TrayAlertsChanged?.Invoke(value);
+        }
+    }
+
+    public event Action<bool>? TrayAlertsChanged;
+
+    /// <summary>Строки мини-окна поверх игр по последнему кадру датчиков (MiniSensors.Pick).</summary>
+    public IReadOnlyList<MiniRow> MiniRows(IReadOnlyList<SensorReading> frame) => MiniSensors.Pick(frame, _settings().Limits, Loc.Instance.Lang);
+
+    /// <summary>Кнопка «Мини-окно поверх игр»: окно открывает главное окно (одно на программу).</summary>
+    public event Action? MiniRequested;
+
+    [RelayCommand]
+    public void OpenMini() => MiniRequested?.Invoke();
+
     /// <summary>Пороги из полей: мусор - прежнее значение, вне 30..120 - к краю.</summary>
     [RelayCommand]
     public void ApplyLimits()
