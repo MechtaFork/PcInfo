@@ -305,6 +305,8 @@ public class Stage10bLaws
             WpfRunner.Run(() => { ((FakeVideoBench)ui2.Vm.Services.Video!).HasHw = false; v2.GpuFrames = v2.CpuFrames = 10; v2.DecodeSeconds = 0.01; });
             var e2 = WpfRunner.Invoke(() => v2.RunEncodeAsync());
             Assert.True(WpfRunner.WaitFor(() => e2.IsCompleted) && e2.Result);
+            // пометка «аппаратного кодировщика нет - пропущено» у строк видеокарты (выживший q5 «без кодировщика - без пометки»)
+            WpfRunner.Run(() => Assert.Contains(Strings.F("Video.SkipNoHw", Loc.Instance.Lang, Strings.T("Video.H264", Loc.Instance.Lang) + " · " + Strings.T("Video.Gpu", Loc.Instance.Lang)), v2.Status));
             var d2 = WpfRunner.Invoke(() => v2.RunDecodeAsync());
             Assert.True(WpfRunner.WaitFor(() => d2.IsCompleted) && d2.Result);
             WpfRunner.Run(() =>
