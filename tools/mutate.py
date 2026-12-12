@@ -391,6 +391,7 @@ def main():
         bad = []
         for i, (f, old, new, flt, what) in enumerate(MUTANTS, 1):
             text = open(os.path.join(work, f), encoding="utf-8", newline="").read()
+            if "\r\n" in text and "\n" in old and "\r\n" not in old: old = old.replace("\n", "\r\n")  # файл в CRLF (autocrlf) - строки таблицы в LF
             n = text.count(old)
             if n != 1:
                 bad.append(f"{i}: «{what}» - строка найдена {n} раз в {f}")
@@ -412,6 +413,7 @@ def main():
                 continue
             path = os.path.join(work, f)
             orig = open(path, encoding="utf-8", newline="").read()
+            if "\r\n" in orig and "\n" in old and "\r\n" not in old: old, new = old.replace("\n", "\r\n"), new.replace("\n", "\r\n")
             open(path, "w", encoding="utf-8", newline="").write(orig.replace(old, new))
             t0 = time.time()
             r = test(work, flt)
