@@ -25,11 +25,11 @@ public sealed partial class GpuViewModel : ObservableObject, IDisposable
     private StressSession? _cpu;
     private Task? _gpuTask;
     private DispatcherTimer? _timer;
-    private double _t0 = double.NaN;
     private readonly BoundedSeries _fps = new(), _clock = new(), _temp = new(), _power = new(), _load = new();
     private long _frames;
     private double _frameMsSum;
     private readonly object _gate = new();
+    private double _t0 = double.NaN;
     private readonly System.Diagnostics.Stopwatch _run = new();
     private BenchRecord? _prev3d, _prevCompute, _prevStress;
 
@@ -39,7 +39,7 @@ public sealed partial class GpuViewModel : ObservableObject, IDisposable
         _sensors = sensors;
         _history = history;
         Durations = StressViewModel.DurationMinutes.Select(m => new ChoiceOption(m.ToString(System.Globalization.CultureInfo.InvariantCulture), "")).ToList();
-        Durations[0].IsChecked = true;
+        Durations[1].IsChecked = true;
         Relabel();
         _sensors.Applied += OnFrame;
         Loc.Instance.Changed += Relabel;
@@ -48,6 +48,22 @@ public sealed partial class GpuViewModel : ObservableObject, IDisposable
     public IReadOnlyList<ChoiceOption> Durations { get; }
     [ObservableProperty] private IReadOnlyList<ChoiceOption> _adapters = Array.Empty<ChoiceOption>();
     [ObservableProperty] private bool _isRunning;
+
+    private TestGate? _testGate;
+
+    /// <summary>Один тест за раз (этап 10): общий для раздела замок; null - без замка (законы модели отдельно).</summary>
+    public TestGate? Gate
+    {
+        get => _testGate;
+        set { _testGate = value; if (value is not null) value.Changed += () => OnPropertyChanged(nameof(CanStart)); }
+    }
+
+    public const string GateName = "gpu";
+
+    /// <summary>Кнопка запуска доступна: этот тест не идёт и не идёт никакой другой.</summary>
+    public bool CanStart => !IsRunning && (Gate?.CanStart(GateName) ?? true);
+
+    partial void OnIsRunningChanged(bool value) => OnPropertyChanged(nameof(CanStart));
     [ObservableProperty] private bool _isStressing;
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private string _stageText = "";
@@ -61,6 +77,8 @@ public sealed partial class GpuViewModel : ObservableObject, IDisposable
     [ObservableProperty] private IReadOnlyList<SensorPoint> _tempPoints = Array.Empty<SensorPoint>();
     [ObservableProperty] private IReadOnlyList<SensorPoint> _powerPoints = Array.Empty<SensorPoint>();
     [ObservableProperty] private double _chartNow;
+    /// <summary>Часы в момент ChartNow: по ним подсказка графика пишет время точки ЧЧ:ММ:СС (и после конца теста).</summary>
+    [ObservableProperty] private DateTime _chartWall = DateTime.MinValue;
     [ObservableProperty] private double _chartWindow = 60;
 
     public bool HasCharts => FpsPoints.Count + ClockPoints.Count > 0;
@@ -127,7 +145,7 @@ public sealed partial class GpuViewModel : ObservableObject, IDisposable
 
     private async Task<T?> RunAsync<T>(string stageKey, Func<IGpuBench, int, CancellationToken, T> work) where T : class
     {
-        if (IsRunning) return null;
+        if (IsRunning || !(Gate?.CanStart(GateName) ?? true)) return null;
         var lang = Loc.Instance.Lang;
         if (Bench is not { } bench || !HasGpu) { Status = Strings.T("Gpu.None", lang); return null; }
         _cts = new CancellationTokenSource();
@@ -214,12 +232,15 @@ public sealed partial class GpuViewModel : ObservableObject, IDisposable
     public void StartStress(bool withCpu)
     {
         var lang = Loc.Instance.Lang;
-        if (IsRunning || IsStressing) return;
+        if (IsRunning || IsStressing || !(Gate?.CanStart(GateName) ?? true)) return;
         if (Bench is not { } bench || !HasGpu) { Status = Strings.T("Gpu.None", lang); return; }
         foreach (var s in new[] { _fps, _clock, _temp, _power, _load }) s.Clear();
         FpsPoints = ClockPoints = TempPoints = PowerPoints = Array.Empty<SensorPoint>();
         StressRows = Array.Empty<InfoRow>();
+        // новый прогон - с нуля: раньше ChartNow оставался от прошлого (Math.Max), и линии нового начинались из середины
+        ChartNow = 0;
         _t0 = double.NaN;
+        ChartWindow = StressViewModel.ChartSeconds;
         _frames = 0;
         _frameMsSum = 0;
         LastWasCombined = withCpu;
@@ -267,7 +288,8 @@ public sealed partial class GpuViewModel : ObservableObject, IDisposable
         if (fps > 0) _fps.Add(t, fps);
         FpsPoints = _fps.ToArray();
         ChartNow = Math.Max(ChartNow, t);
-        ChartWindow = Math.Max(60, Math.Ceiling(ChartNow / 60) * 60);
+        ChartWindow = StressViewModel.ChartSeconds;
+        ChartWall = DateTime.Now;
     }
 
     private void OnFrame(double t, IReadOnlyList<SensorReading> readings)
@@ -287,6 +309,7 @@ public sealed partial class GpuViewModel : ObservableObject, IDisposable
         TempPoints = _temp.ToArray();
         PowerPoints = _power.ToArray();
         ChartNow = Math.Max(ChartNow, rel);
+        ChartWall = DateTime.Now;
         var lang = Loc.Instance.Lang;
         LiveText = string.Join(" · ", new[]
         {

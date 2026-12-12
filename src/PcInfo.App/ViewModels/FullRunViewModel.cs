@@ -23,6 +23,22 @@ public sealed partial class FullRunViewModel : ObservableObject
     public FullRunViewModel(MainViewModel main) => _main = main;
 
     [ObservableProperty] private bool _isRunning;
+
+    private TestGate? _testGate;
+
+    /// <summary>Один тест за раз (этап 10): общий для раздела замок; null - без замка (законы модели отдельно).</summary>
+    public TestGate? Gate
+    {
+        get => _testGate;
+        set { _testGate = value; if (value is not null) value.Changed += () => OnPropertyChanged(nameof(CanStart)); }
+    }
+
+    public const string GateName = "full";
+
+    /// <summary>Кнопка запуска доступна: этот тест не идёт и не идёт никакой другой.</summary>
+    public bool CanStart => !IsRunning && (Gate?.CanStart(GateName) ?? true);
+
+    partial void OnIsRunningChanged(bool value) => OnPropertyChanged(nameof(CanStart));
     [ObservableProperty] private string _stageText = "";
     [ObservableProperty] private double _progress;
     [ObservableProperty] private string _status = "";
@@ -31,6 +47,23 @@ public sealed partial class FullRunViewModel : ObservableObject
 
     /// <summary>Стресс процессора и видеокарты в полном прогоне (по заданию - 2 минуты; законы - доли секунды).</summary>
     public TimeSpan StressTime { get; set; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>Срок стрессов в быстром прогоне (Алексей 30.10: «добавить и быстрый»).</summary>
+    public static readonly TimeSpan QuickStressTime = TimeSpan.FromSeconds(30);
+
+    /// <summary>Идёт быстрый прогон: стрессы по 30 с, запись в историю - отдельным тестом (с полным не сравнивается).</summary>
+    [ObservableProperty] private bool _isQuick;
+
+    [RelayCommand]
+    public async Task RunQuickAsync()
+    {
+        if (IsRunning || !(Gate?.CanStart(GateName) ?? true)) return;
+        var keep = StressTime;
+        IsQuick = true;
+        StressTime = QuickStressTime;
+        try { await RunAsync(); }
+        finally { StressTime = keep; IsQuick = false; }
+    }
 
     public PartScores? LastParts { get; private set; }
     public BenchReportData? LastReport { get; private set; }
@@ -41,7 +74,7 @@ public sealed partial class FullRunViewModel : ObservableObject
     [RelayCommand]
     public async Task RunAsync()
     {
-        if (IsRunning || _main.Stress.IsRunning || _main.Perf.IsRunning || _main.Tests.IsRunning || _main.Gpu.IsRunning) return;
+        if (IsRunning || !(Gate?.CanStart(GateName) ?? true)) return;
         IsRunning = true;
         _cancel = false;
         Status = "";
@@ -61,7 +94,7 @@ public sealed partial class FullRunViewModel : ObservableObject
             LastParts = parts;
             PartRows = PartRowsOf(parts, Loc.Instance.Lang);
             TotalText = Strings.F("Full.TotalRow", Loc.Instance.Lang, Units.Number(parts.Total, 0, Loc.Instance.Lang));
-            var record = new BenchRecord("full", _main.Services.WallClock(), new Dictionary<string, double>
+            var record = new BenchRecord(IsQuick ? "full.quick" : "full", _main.Services.WallClock(), new Dictionary<string, double>
             {
                 ["full.total"] = parts.Total, ["full.cpu"] = parts.Cpu ?? 0, ["full.memory"] = parts.Memory ?? 0,
                 ["full.disk"] = parts.Disk ?? 0, ["full.gpu"] = parts.Gpu ?? 0,
@@ -73,6 +106,7 @@ public sealed partial class FullRunViewModel : ObservableObject
         }
         finally
         {
+            if (Gate is not null) Gate.Delegate = null;
             IsRunning = false;
             StageText = "";
         }
@@ -80,6 +114,8 @@ public sealed partial class FullRunViewModel : ObservableObject
 
     private async Task RunStage(int i, Dictionary<string, double> m)
     {
+        // на время шага прогон разрешает ровно один тест - тот, что запускает сам
+        if (Gate is not null) Gate.Delegate = i switch { 0 => StressViewModel.GateName, 1 or 2 => PerfViewModel.GateName, 3 => TestsViewModel.GateName, _ => GpuViewModel.GateName };
         void Take(BenchRecord? r) { if (r is not null) foreach (var (k, v) in r.Metrics) m[k] = v; }
         BenchRecord? Last(string id) => _main.BenchHistory.Records.LastOrDefault(r => r.TestId == id);
         switch (i)

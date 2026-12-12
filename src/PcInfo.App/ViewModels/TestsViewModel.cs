@@ -61,6 +61,22 @@ public sealed partial class TestsViewModel : ObservableObject
         return a is { Length: > 0 } && a == Root(systemFolder);
     }
     [ObservableProperty] private bool _isRunning;
+
+    private TestGate? _testGate;
+
+    /// <summary>Один тест за раз (этап 10): общий для раздела замок; null - без замка (законы модели отдельно).</summary>
+    public TestGate? Gate
+    {
+        get => _testGate;
+        set { _testGate = value; if (value is not null) value.Changed += () => OnPropertyChanged(nameof(CanStart)); }
+    }
+
+    public const string GateName = "tests";
+
+    /// <summary>Кнопка запуска доступна: этот тест не идёт и не идёт никакой другой.</summary>
+    public bool CanStart => !IsRunning && (Gate?.CanStart(GateName) ?? true);
+
+    partial void OnIsRunningChanged(bool value) => OnPropertyChanged(nameof(CanStart));
     [ObservableProperty] private double _progress;
     [ObservableProperty] private string _stageText = "";
     [ObservableProperty] private IReadOnlyList<InfoRow> _diskRows = Array.Empty<InfoRow>();
@@ -94,7 +110,7 @@ public sealed partial class TestsViewModel : ObservableObject
     [RelayCommand]
     public async Task RunDiskAsync()
     {
-        if (IsRunning) return;
+        if (IsRunning || !(Gate?.CanStart(GateName) ?? true)) return;
         var lang = Loc.Instance.Lang;
         var folder = Folder.Trim();
         var mb = SelectedDiskMb;
@@ -144,7 +160,7 @@ public sealed partial class TestsViewModel : ObservableObject
     [RelayCommand]
     public async Task RunMemoryAsync()
     {
-        if (IsRunning) return;
+        if (IsRunning || !(Gate?.CanStart(GateName) ?? true)) return;
         var lang = Loc.Instance.Lang;
         var mb = SelectedMemMb;
         _cts = new CancellationTokenSource();

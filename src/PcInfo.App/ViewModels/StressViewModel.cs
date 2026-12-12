@@ -36,7 +36,11 @@ public sealed partial class StressViewModel : ObservableObject, IDisposable
     private BenchRecord? _previous;
     private readonly BoundedSeries _clock = new(), _load = new(), _temp = new(), _power = new();
 
-    public static readonly int[] DurationMinutes = { 5, 15, 30, 0 };
+    /// <summary>Сроки: 2 / 5 / 15 / 30 мин / без ограничения (этап 10: добавлено «2 мин»); по умолчанию 5.</summary>
+    public static readonly int[] DurationMinutes = { 2, 5, 15, 30, 0 };
+
+    /// <summary>Окно графиков, как в Диспетчере задач: фиксированное, новая точка у правого края, история уходит влево.</summary>
+    public const double ChartSeconds = 60;
 
     public StressViewModel(AppServices services, SensorsViewModel sensors, BenchHistory history)
     {
@@ -46,7 +50,7 @@ public sealed partial class StressViewModel : ObservableObject, IDisposable
         Kinds = Enum.GetValues<StressKind>().Select(k => new ChoiceOption(k.ToString(), "")).ToList();
         Durations = DurationMinutes.Select(m => new ChoiceOption(m.ToString(System.Globalization.CultureInfo.InvariantCulture), "")).ToList();
         Kinds[2].IsChecked = true;
-        Durations[0].IsChecked = true;
+        Durations[1].IsChecked = true;
         Relabel();
         _sensors.Applied += OnFrame;
         Loc.Instance.Changed += Relabel;
@@ -56,6 +60,22 @@ public sealed partial class StressViewModel : ObservableObject, IDisposable
     public IReadOnlyList<ChoiceOption> Durations { get; private set; }
 
     [ObservableProperty] private bool _isRunning;
+
+    private TestGate? _testGate;
+
+    /// <summary>Один тест за раз (этап 10): общий для раздела замок; null - без замка (законы модели отдельно).</summary>
+    public TestGate? Gate
+    {
+        get => _testGate;
+        set { _testGate = value; if (value is not null) value.Changed += () => OnPropertyChanged(nameof(CanStart)); }
+    }
+
+    public const string GateName = "cpu.stress";
+
+    /// <summary>Кнопка запуска доступна: этот тест не идёт и не идёт никакой другой.</summary>
+    public bool CanStart => !IsRunning && (Gate?.CanStart(GateName) ?? true);
+
+    partial void OnIsRunningChanged(bool value) => OnPropertyChanged(nameof(CanStart));
     [ObservableProperty] private string _elapsedText = "";
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private IReadOnlyList<SensorPoint> _clockPoints = Array.Empty<SensorPoint>();
@@ -63,6 +83,8 @@ public sealed partial class StressViewModel : ObservableObject, IDisposable
     [ObservableProperty] private IReadOnlyList<SensorPoint> _tempPoints = Array.Empty<SensorPoint>();
     [ObservableProperty] private IReadOnlyList<SensorPoint> _powerPoints = Array.Empty<SensorPoint>();
     [ObservableProperty] private double _chartNow;
+    /// <summary>Часы в момент ChartNow: по ним подсказка графика пишет время точки ЧЧ:ММ:СС (и после конца теста).</summary>
+    [ObservableProperty] private DateTime _chartWall = DateTime.MinValue;
 
     /// <summary>Есть что рисовать (графики показываются, когда стресс шёл).</summary>
     public bool HasCharts => ClockPoints.Count + LoadPoints.Count + TempPoints.Count + PowerPoints.Count > 0;
@@ -83,6 +105,9 @@ public sealed partial class StressViewModel : ObservableObject, IDisposable
 
     /// <summary>Срок вместо выбранного (законы и полный прогон: секунды, 2 минуты).</summary>
     public TimeSpan? DurationOverride { get; set; }
+
+    /// <summary>Срок идущего (или последнего) прогона - то, что дошло до самого теста.</summary>
+    public TimeSpan? RunningDuration => _session?.Duration;
 
     /// <summary>Приоритет потоков (законы - пониженный).</summary>
     public ThreadPriority Priority { get; set; } = ThreadPriority.Normal;
@@ -117,7 +142,7 @@ public sealed partial class StressViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public void Start()
     {
-        if (IsRunning) return;
+        if (IsRunning || !(Gate?.CanStart(GateName) ?? true)) return;
         foreach (var s in new[] { _clock, _load, _temp, _power }) s.Clear();
         ClockPoints = LoadPoints = TempPoints = PowerPoints = Array.Empty<SensorPoint>();
         _t0 = double.NaN;
@@ -163,7 +188,8 @@ public sealed partial class StressViewModel : ObservableObject, IDisposable
         TempPoints = _temp.ToArray();
         PowerPoints = _power.ToArray();
         ChartNow = rel;
-        ChartWindow = Math.Max(60, Math.Ceiling(rel / 60) * 60);
+        ChartWindow = ChartSeconds;
+        ChartWall = DateTime.Now;
         var lang = Loc.Instance.Lang;
         LiveText = string.Join(" · ", new[]
         {

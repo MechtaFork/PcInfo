@@ -99,6 +99,12 @@ MUTANTS = [
     ("src/PcInfo.App/Resources/Styles.xaml", '<Border x:Name="Lo" BorderBrush="{DynamicResource BevelLo}" BorderThickness="0,0,1,1"/>\n                        <Border x:Name="Hi2"', '<Border x:Name="Hi2"', "ThemeLaws", "кнопка 95-го без объёма"),
     ("src/PcInfo.App/Resources/Styles.xaml", '<Border Background="{DynamicResource BtnShadow}" CornerRadius="{DynamicResource CtlRadius}" Margin="2,2,-2,-2"/>', "", "ThemeLaws", "кнопка Макинтоша без тени"),
     ("src/PcInfo.App/Resources/Styles.xaml", '<TextBlock Text="[ " Visibility="{DynamicResource Brackets}" VerticalAlignment="Center"/>', "", "ThemeLaws", "кнопка терминала без скобки"),
+    # Этап 10 (Алексей 30.10): один тест за раз, срок доходит до теста, графики с нуля
+    ("src/PcInfo.App/ViewModels/TestGate.cs", "        if (others.Count == 0) return true;", "        return true;", "Stage10", "тесты параллельно"),
+    ("src/PcInfo.App/ViewModels/StressViewModel.cs", "        if (IsRunning || !(Gate?.CanStart(GateName) ?? true)) return;", "        if (IsRunning) return;", "Stage10", "стресс мимо замка"),
+    ("src/PcInfo.App/ViewModels/StressViewModel.cs", "public static readonly int[] DurationMinutes = { 2, 5, 15, 30, 0 };", "public static readonly int[] DurationMinutes = { 5, 15, 30, 0 };", "Stage10", "нет срока 2 мин"),
+    ("src/PcInfo.App/ViewModels/StressViewModel.cs", "_session = new StressSession(SelectedKind, Math.Max(1, Threads), DurationOverride ?? SelectedDuration, Priority);", "_session = new StressSession(SelectedKind, Math.Max(1, Threads), DurationOverride ?? TimeSpan.FromMinutes(2), Priority);", "Stage10", "срок не доходит до теста"),
+    ("src/PcInfo.App/ViewModels/GpuViewModel.cs", "        ChartNow = 0;\n", "", "Stage10", "график нового прогона из середины"),
     ("src/PcInfo.App/Controls/ScrollChain.cs", "(delta > 0 && offset <= 0.5)", "(delta > 0 && offset <= -1)", "ViewReviewLaws", "колесо у верхнего края"),
     ("src/PcInfo.App/Views/PortsView.xaml", "<Setter Property=\"c:ScrollChain.IsEnabled\" Value=\"True\"/>", "", "ViewReviewLaws", "списки без передачи колеса"),
     ("src/PcInfo.App/Views/SensorsView.xaml", "Visibility=\"{Binding SelectedEmpty, Converter={StaticResource BoolToVis}}\"", "Visibility=\"Collapsed\"", "ViewReviewLaws", "пустой график без подписи"),

@@ -66,7 +66,7 @@ install it, it only shows whether it is installed.
 
 ## Checks
 
-263 xUnit laws: random and broken WMI answers never crash collection, EDID and port tables round-trip, units
+268 xUnit laws: random and broken WMI answers never crash collection, EDID and port tables round-trip, units
 and rounding, two hours of accelerated sensor history do not grow, one overheat warning per episode, a zero
 from a sensor without rights is "no data", sensor ids are unique, the memory test takes no more than chosen,
 stress stops within a fraction of a second, throttling on synthetic series, the history survives a broken file,

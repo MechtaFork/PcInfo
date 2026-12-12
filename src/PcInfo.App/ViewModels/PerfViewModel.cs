@@ -33,6 +33,22 @@ public sealed partial class PerfViewModel : ObservableObject
     public IReadOnlyList<ChoiceOption> StabilityOptions { get; }
 
     [ObservableProperty] private bool _isRunning;
+
+    private TestGate? _testGate;
+
+    /// <summary>Один тест за раз (этап 10): общий для раздела замок; null - без замка (законы модели отдельно).</summary>
+    public TestGate? Gate
+    {
+        get => _testGate;
+        set { _testGate = value; if (value is not null) value.Changed += () => OnPropertyChanged(nameof(CanStart)); }
+    }
+
+    public const string GateName = "perf";
+
+    /// <summary>Кнопка запуска доступна: этот тест не идёт и не идёт никакой другой.</summary>
+    public bool CanStart => !IsRunning && (Gate?.CanStart(GateName) ?? true);
+
+    partial void OnIsRunningChanged(bool value) => OnPropertyChanged(nameof(CanStart));
     [ObservableProperty] private double _progress;
     [ObservableProperty] private string _stageText = "";
     [ObservableProperty] private IReadOnlyList<InfoRow> _scoreRows = Array.Empty<InfoRow>();
@@ -73,7 +89,7 @@ public sealed partial class PerfViewModel : ObservableObject
 
     private async Task<T?> RunAsync<T>(Func<IProgress<BenchProgress>, CancellationToken, T> work, Action<string> status) where T : class
     {
-        if (IsRunning) return null;
+        if (IsRunning || !(Gate?.CanStart(GateName) ?? true)) return null;
         _cts = new CancellationTokenSource();
         IsRunning = true;
         status("");

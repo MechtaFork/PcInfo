@@ -15,6 +15,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
     private AppSettings _settings;
 
+    /// <summary>Один тест за раз во всём разделе «Тесты» (этап 10).</summary>
+    public TestGate Gate { get; } = new();
+
     public MainViewModel(AppServices services, AppSettings settings)
     {
         Services = services;
@@ -37,6 +40,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Tests.Gpu = Gpu;
         Tests.BenchHistory = BenchHistory;
         FullRun = new FullRunViewModel(this);
+        Gate.Register(StressViewModel.GateName, "Gate.Stress", Stress, () => Stress.IsRunning);
+        Gate.Register(PerfViewModel.GateName, "Gate.Perf", Perf, () => Perf.IsRunning);
+        Gate.Register(TestsViewModel.GateName, "Gate.Tests", Tests, () => Tests.IsRunning);
+        Gate.Register(GpuViewModel.GateName, "Gate.Gpu", Gpu, () => Gpu.IsRunning || Gpu.IsStressing);
+        Gate.Register(FullRunViewModel.GateName, "Gate.Full", FullRun, () => FullRun.IsRunning);
+        Stress.Gate = Perf.Gate = Tests.Gate = Gpu.Gate = FullRun.Gate = Gate;
         History = new HistoryViewModel(BenchHistory);
         History.Refresh();
         Tests.FullRun = FullRun;
