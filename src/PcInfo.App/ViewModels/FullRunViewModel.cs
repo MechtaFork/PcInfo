@@ -20,7 +20,26 @@ public sealed partial class FullRunViewModel : ObservableObject
     private readonly MainViewModel _main;
     private bool _cancel;
 
-    public FullRunViewModel(MainViewModel main) => _main = main;
+    public FullRunViewModel(MainViewModel main)
+    {
+        _main = main;
+        RefreshCard();
+    }
+
+    /// <summary>Карточка общего балла: последний полный или быстрый прогон и прошлый того же вида (null - прогонов не было).</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCard), nameof(CardKind))] private ScoreCardData? _card;
+
+    /// <summary>Подпись рядом с числом: «полный прогон 12.12.2026 14:30» или «быстрый прогон ...».</summary>
+    public string CardKind => Card is { } c ? Strings.F(c.IsQuick ? "Card.Quick" : "Card.Full", Loc.Instance.Lang, c.WhenText) : "";
+
+    public bool HasCard => Card is not null;
+
+    /// <summary>Перечитать карточку из истории (после прогона, при смене языка, при открытии раздела).</summary>
+    public void RefreshCard()
+    {
+        var (latest, prev) = ScoreCard.Pick(_main.BenchHistory.Records);
+        Card = ScoreCard.Build(latest, prev, Loc.Instance.Lang);
+    }
 
     [ObservableProperty] private bool _isRunning;
 
@@ -42,11 +61,12 @@ public sealed partial class FullRunViewModel : ObservableObject
     [ObservableProperty] private string _stageText = "";
     [ObservableProperty] private double _progress;
     [ObservableProperty] private string _status = "";
-    [ObservableProperty] private IReadOnlyList<InfoRow> _partRows = Array.Empty<InfoRow>();
-    [ObservableProperty] private string _totalText = "";
 
     /// <summary>Стресс процессора и видеокарты в полном прогоне (по заданию - 2 минуты; законы - доли секунды).</summary>
     public TimeSpan StressTime { get; set; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>Секунд трассировки на процессор и на видеокарту в прогоне (законы - доли).</summary>
+    public double RaySeconds { get; set; } = 10;
 
     /// <summary>Срок стрессов в быстром прогоне (Алексей 30.10: «добавить и быстрый»).</summary>
     public static readonly TimeSpan QuickStressTime = TimeSpan.FromSeconds(30);
@@ -65,11 +85,11 @@ public sealed partial class FullRunViewModel : ObservableObject
         finally { StressTime = keep; IsQuick = false; }
     }
 
-    public PartScores? LastParts { get; private set; }
+    public PointParts? LastParts { get; private set; }
     public BenchReportData? LastReport { get; private set; }
     public bool HasReport => LastReport is not null;
 
-    private static readonly string[] Stages = { "Full.Stage.CpuStress", "Full.Stage.Score", "Full.Stage.Cache", "Full.Stage.Disk", "Full.Stage.Gpu3D", "Full.Stage.GpuCompute", "Full.Stage.GpuStress" };
+    private static readonly string[] Stages = { "Full.Stage.CpuStress", "Full.Stage.Score", "Full.Stage.Cache", "Full.Stage.Disk", "Full.Stage.Gpu3D", "Full.Stage.GpuCompute", "Full.Stage.Ray", "Full.Stage.GpuStress" };
 
     [RelayCommand]
     public async Task RunAsync()
@@ -90,16 +110,13 @@ public sealed partial class FullRunViewModel : ObservableObject
             }
             Progress = 1;
             if (_cancel) { Status = Strings.T("Tests.Cancelled", lang); return; }
-            var parts = FullRun.Parts(metrics);
+            var derived = Points.Derive(metrics);
+            var parts = Points.PartsOf(derived);
             LastParts = parts;
-            PartRows = PartRowsOf(parts, Loc.Instance.Lang);
-            TotalText = Strings.F("Full.TotalRow", Loc.Instance.Lang, Units.Number(parts.Total, 0, Loc.Instance.Lang));
-            var record = new BenchRecord(IsQuick ? "full.quick" : "full", _main.Services.WallClock(), new Dictionary<string, double>
-            {
-                ["full.total"] = parts.Total, ["full.cpu"] = parts.Cpu ?? 0, ["full.memory"] = parts.Memory ?? 0,
-                ["full.disk"] = parts.Disk ?? 0, ["full.gpu"] = parts.Gpu ?? 0,
-            }.Where(kv => kv.Value > 0).ToDictionary(kv => kv.Key, kv => kv.Value), parts.Total);
+            var record = new BenchRecord(IsQuick ? ScoreCard.QuickId : ScoreCard.FullId, _main.Services.WallClock(),
+                derived.Where(kv => double.IsFinite(kv.Value) && kv.Value > 0).ToDictionary(kv => kv.Key, kv => kv.Value), parts.Total);
             _main.BenchHistory.Add(record);
+            RefreshCard();
             LastReport = BuildReport(parts, record.When);
             OnPropertyChanged(nameof(HasReport));
             Status = Strings.T("Tests.Done", Loc.Instance.Lang);
@@ -115,7 +132,7 @@ public sealed partial class FullRunViewModel : ObservableObject
     private async Task RunStage(int i, Dictionary<string, double> m)
     {
         // на время шага прогон разрешает ровно один тест - тот, что запускает сам
-        if (Gate is not null) Gate.Delegate = i switch { 0 => StressViewModel.GateName, 1 or 2 => PerfViewModel.GateName, 3 => TestsViewModel.GateName, _ => GpuViewModel.GateName };
+        if (Gate is not null) Gate.Delegate = i switch { 0 => StressViewModel.GateName, 1 or 2 => PerfViewModel.GateName, 3 => TestsViewModel.GateName, 6 => RayViewModel.GateName, _ => GpuViewModel.GateName };
         void Take(BenchRecord? r) { if (r is not null) foreach (var (k, v) in r.Metrics) m[k] = v; }
         BenchRecord? Last(string id) => _main.BenchHistory.Records.LastOrDefault(r => r.TestId == id);
         switch (i)
@@ -138,6 +155,13 @@ public sealed partial class FullRunViewModel : ObservableObject
             case 4: if (_main.Gpu.HasGpu) { await _main.Gpu.Run3DAsync(); Take(Last("gpu.3d")); } break;
             case 5: if (_main.Gpu.HasGpu) { await _main.Gpu.RunComputeAsync(); Take(Last("gpu.compute")); } break;
             case 6:
+                var (cs, gs) = (_main.Ray.CpuSeconds, _main.Ray.GpuSeconds);
+                _main.Ray.CpuSeconds = _main.Ray.GpuSeconds = RaySeconds;
+                try { await _main.Ray.RunAsync(); }
+                finally { (_main.Ray.CpuSeconds, _main.Ray.GpuSeconds) = (cs, gs); }
+                Take(Last("rt"));
+                break;
+            case 7:
                 if (!_main.Gpu.HasGpu) break;
                 _main.Gpu.DurationOverride = StressTime;
                 _main.Gpu.StartStress(false);
@@ -161,39 +185,28 @@ public sealed partial class FullRunViewModel : ObservableObject
         _main.Perf.Cancel();
         _main.Tests.Cancel();
         _main.Gpu.Cancel();
-    }
-
-    public static IReadOnlyList<InfoRow> PartRowsOf(PartScores p, Lang lang)
-    {
-        string V(double? v) => v is { } x ? Units.Number(x, 0, lang) : Strings.T("Ov.NoData", lang);
-        return new[]
-        {
-            new InfoRow(Strings.T("Full.Part.Cpu", lang), V(p.Cpu)),
-            new InfoRow(Strings.T("Full.Part.Memory", lang), V(p.Memory)),
-            new InfoRow(Strings.T("Full.Part.Disk", lang), V(p.Disk)),
-            new InfoRow(Strings.T("Full.Part.Gpu", lang), V(p.Gpu)),
-        };
+        _main.Ray.Cancel();
     }
 
     /// <summary>Данные отчёта: модели, части, все строки результатов, графики стресса.</summary>
-    public BenchReportData BuildReport(PartScores parts, DateTime when)
+    public BenchReportData BuildReport(PointParts parts, DateTime when)
     {
         var lang = Loc.Instance.Lang;
         var snap = _main.Hardware.Snapshot;
         var cpu = snap?.Cpus.FirstOrDefault()?.Name;
         var gpu = snap?.Gpus.FirstOrDefault()?.Name;
         var mem = snap?.Memory.TotalBytes is { } tb ? Units.Bytes(tb, lang) : null;
-        static IReadOnlyList<(string, string)> R(IEnumerable<InfoRow> rows) => rows.Select(r => (r.Label, r.Value)).ToList();
-        var sections = new List<(string, IReadOnlyList<(string, string)>)>
-        {
-            (Strings.T("Stress.Title", lang), R(_main.Stress.ResultRows)),
-            (Strings.T("Score.Title", lang), R(_main.Perf.ScoreRows)),
-            (Strings.T("Cache.Title", lang), R(_main.Perf.CacheRows)),
-            (Strings.T("Tests.Disk", lang), R(_main.Tests.DiskRows)),
-            (Strings.T("Gpu.Run3D", lang), R(_main.Gpu.SceneRows)),
-            (Strings.T("Gpu.RunCompute", lang), R(_main.Gpu.ComputeRows)),
-            (Strings.T("Gpu.Stress", lang), R(_main.Gpu.StressRows)),
-        };
+        var t = _main.Tables;
+        var tables = new List<(string, ResultTable)>();
+        void Add(string key, TableSlot slot) { if (slot.Table is { PrevOnly: false } x) tables.Add((Strings.T(key, lang), x)); }
+        Add("Stress.Title", t.Stress);
+        Add("Score.Title", t.CpuScore);
+        Add("Cache.Title", t.Cache);
+        Add("Tests.Disk", t.Disk);
+        Add("Gpu.Run3D", t.GpuScenes);
+        Add("Gpu.RunCompute", t.GpuCompute);
+        Add("Ray.Title", t.Ray);
+        Add("Gpu.Stress", t.GpuStress);
         var charts = new List<(string, IReadOnlyList<SensorPoint>, string)>
         {
             (Strings.T("Stress.Chart.Clock", lang) + " · " + Strings.T("Device.Cpu", lang), _main.Stress.ClockPoints, lang == Lang.Ru ? "МГц" : "MHz"),
@@ -201,7 +214,7 @@ public sealed partial class FullRunViewModel : ObservableObject
             (Strings.T("Gpu.Chart.Fps", lang) + " · " + Strings.T("Device.Gpu", lang), _main.Gpu.FpsPoints, "FPS"),
             (Strings.T("Stress.Chart.Temp", lang) + " · " + Strings.T("Device.Gpu", lang), _main.Gpu.TempPoints, "°C"),
         };
-        return new BenchReportData(_main.Version, when, cpu, gpu, mem, parts, sections, charts);
+        return new BenchReportData(_main.Version, when, cpu, gpu, mem, parts, tables, charts);
     }
 
     /// <summary>Записать отчёт HTML (вычищен от серийников и имён этого ПК).</summary>

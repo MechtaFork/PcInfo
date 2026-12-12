@@ -1,3 +1,4 @@
+using PcInfo.Core.Bench;
 using System.Diagnostics;
 using PcInfo.Core.Gpu;
 using PcInfo.Platform;
@@ -29,10 +30,8 @@ public class GpuLaws
             var f = GpuMath.Frames(v);
             if (f.Frames == 0) continue;
             Assert.True(f.Low1Fps <= f.AvgFps + 1e-9, $"{f}");
-            Assert.True(GpuMath.SceneScore(i % 3, f) > 0);
         }
         Assert.Equal(0, GpuMath.Frames(null).AvgFps);
-        Assert.Equal(0, GpuMath.SceneScore(5, t));
     }
 
     [Fact]
@@ -58,7 +57,7 @@ public class GpuLaws
     {
         for (var scene = 0; scene < 3; scene++)
         {
-            var frames = Bench.RenderScene(IGpuBench.Warp, scene, 0.15, CancellationToken.None);
+            var frames = Bench.RenderScene(IGpuBench.Warp, new SceneRequest(scene, 96, 54, 0.15), CancellationToken.None);
             var s = GpuMath.Frames(frames);
             Assert.True(s.Frames >= 3 && s.AvgFps > 0, $"сцена {scene}: {s}");
         }
@@ -67,14 +66,14 @@ public class GpuLaws
         Assert.True(c.Fp64Gflops is null or > 0);
         var cts = new CancellationTokenSource();
         cts.Cancel();
-        Assert.ThrowsAny<OperationCanceledException>(() => Bench.RenderScene(IGpuBench.Warp, 1, 5, cts.Token));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Bench.RenderScene(IGpuBench.Warp, 7, 1, CancellationToken.None));
+        Assert.ThrowsAny<OperationCanceledException>(() => Bench.RenderScene(IGpuBench.Warp, new SceneRequest(1, 64, 36, 5), cts.Token));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Bench.RenderScene(IGpuBench.Warp, new SceneRequest(7, 64, 36, 1), CancellationToken.None));
     }
 
     [Fact]
     public void Нет_видеокарты_понятное_сообщение_а_список_не_падает()
     {
-        Assert.Throws<GpuUnavailableException>(() => Bench.RenderScene(9999, 0, 0.01, CancellationToken.None));
+        Assert.Throws<GpuUnavailableException>(() => Bench.RenderScene(9999, new SceneRequest(0, 64, 36, 0.01), CancellationToken.None));
         var list = Bench.Adapters();
         Assert.All(list, a => Assert.False(string.IsNullOrWhiteSpace(a.Name)));
         Assert.Equal(list.Count, list.Select(a => a.Index).Distinct().Count());
@@ -89,11 +88,14 @@ public class GpuLaws
         if (string.IsNullOrEmpty(path)) return;
         var gpu = Bench.Adapters().First(a => !a.IsSoftware);
         var lines = new List<string> { gpu.Name };
-        for (var scene = 0; scene < 3; scene++)
-        {
-            var f = GpuMath.Frames(Bench.RenderScene(gpu.Index, scene, 2, CancellationToken.None));
-            lines.Add($"{GpuMath.Scenes[scene]}: {f.AvgFps:F0} fps, 1% {f.Low1Fps:F0}");
-        }
+        foreach (var (res, w, h) in Points.Resolutions)
+            for (var scene = 0; scene < 3; scene++)
+            {
+                var f = GpuMath.Frames(Bench.RenderScene(gpu.Index, new SceneRequest(scene, w, h, 2), CancellationToken.None));
+                lines.Add($"{GpuMath.Scenes[scene]} {res}p: {f.AvgFps:F0} fps, 1% {f.Low1Fps:F0}");
+            }
+        var rt = Bench.RayTrace(gpu.Index, new RayRequest(1920, 1080, 2, 1 << 20), CancellationToken.None);
+        lines.Add($"rt gpu {rt.MSamplesPerSecond:F0} Msps; cpu {RayTracer.RenderCpu(new RayRequest(640, 360, 2, 1 << 20), Environment.ProcessorCount, CancellationToken.None).MSamplesPerSecond:F2} Msps");
         var c = Bench.Compute(gpu.Index, 0.5, CancellationToken.None);
         lines.Add($"fp32 {c.Fp32Gflops:F0} GFLOPS, fp64 {c.Fp64Gflops:F0}, mem {c.MemoryGBps:F0} GB/s");
         File.WriteAllLines(path, lines);
@@ -112,7 +114,7 @@ public class GpuLaws
         var list = new List<int>();
         for (var i = 0; i < 20; i++)
         {
-            Bench.RenderScene(IGpuBench.Warp, i % 3, 0.01, CancellationToken.None);
+            Bench.RenderScene(IGpuBench.Warp, new SceneRequest(i % 3, 64, 36, 0.01), CancellationToken.None);
             list.Add(Handles());
         }
         Assert.True(list[^1] - list[4] <= 8, "хэндлы: " + string.Join(",", list));

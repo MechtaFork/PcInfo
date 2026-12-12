@@ -24,14 +24,30 @@ public partial class TestsView : UserControl
         if (e.PropertyName == nameof(TestsViewModel.Tab)) ApplyTab();
     }
 
-    /// <summary>Показать части раздела выбранной вкладки (этап 10); карточка «Производительность» видна, если видна её часть.</summary>
+    /// <summary>Показать карточки раздела выбранной вкладки (этап 10).</summary>
     public void ApplyTab()
     {
         if (DataContext is not TestsViewModel vm) return;
         foreach (var (name, tab) in TestsViewModel.SectionTab)
             if (FindName(name) is FrameworkElement e) e.Visibility = tab == vm.Tab ? Visibility.Visible : Visibility.Collapsed;
-        PerfCard.Visibility = new[] { ScoreSection, CacheSection, StabSection, LatSection }.Any(x => x.Visibility == Visibility.Visible)
-            ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Окно сцены видеокарты: владелец - окно программы; в проверках без экрана - за краем экрана.</summary>
+    public static bool OffscreenScenes { get; set; }
+
+    /// <summary>Открыть окно сцены поверх окна программы <paramref name="owner"/> (ставит MainWindow в модель видеокарты).</summary>
+    public static SceneWindow OpenScene(Window? owner, bool fullScreen)
+    {
+        var w = new SceneWindow(fullScreen, OffscreenScenes);
+        if (owner is { IsVisible: true } && !OffscreenScenes) w.Owner = owner;
+        return w.Open();
+    }
+
+    private void OnChooseVideo(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not TestsViewModel { Video: { } vm }) return;
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = Strings.T("Video.Filter", Loc.Instance.Lang) + "|*.mp4;*.mkv;*.mov;*.m4v;*.ts" };
+        if (dlg.ShowDialog(Window.GetWindow(this)) == true) vm.SourcePath = dlg.FileName;
     }
 
     private void OnChooseFolder(object sender, RoutedEventArgs e)

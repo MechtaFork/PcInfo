@@ -52,6 +52,12 @@ public sealed record AppServices(
     /// <summary>Тест видеокарты DirectX 11 (null - видеокарты нет: понятное сообщение).</summary>
     public PcInfo.Core.Gpu.IGpuBench? Gpu { get; init; }
 
+    /// <summary>DPC драйверов через ETW (от администратора; null - не умеем).</summary>
+    public PcInfo.Core.Bench.IDpcSource? Dpc { get; init; }
+
+    /// <summary>Тест видео Media Foundation (null - нет: понятное сообщение).</summary>
+    public PcInfo.Core.Video.IVideoBench? Video { get; init; }
+
     /// <summary>Папка Windows (по ней узнаётся системный диск для предупреждения теста диска).</summary>
     public string SystemFolder { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
 }

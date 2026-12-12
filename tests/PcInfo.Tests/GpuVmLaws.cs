@@ -45,8 +45,12 @@ public class GpuVmLaws
             Assert.True(WpfRunner.WaitFor(() => t.IsCompleted));
             WpfRunner.Run(() =>
             {
-                Assert.Equal(4, g.SceneRows.Count);
+                Assert.Equal(6, g.LastScenes!.Count); // 3 сцены × 1080p и 1440p
                 Assert.All(g.LastScenes!, s => Assert.True(s.Stats.AvgFps > 0 && s.Score > 0));
+                var table = ui.Vm.Tables.GpuScenes.Table!;
+                Assert.False(table.PrevOnly);
+                Assert.Equal(4, table.Rows.Count); // три сцены и сумма
+                Assert.True(((FakeGpuBench)ui.Vm.Services.Gpu!).Shown > 0, "сцену показывали в окне");
                 Assert.Equal("gpu.3d", ui.Vm.BenchHistory.Records[^1].TestId);
                 ((FakeGpuBench)ui.Vm.Services.Gpu!).HasFp64 = false;
             });
@@ -54,7 +58,8 @@ public class GpuVmLaws
             Assert.True(WpfRunner.WaitFor(() => c.IsCompleted));
             WpfRunner.Run(() =>
             {
-                Assert.Equal(Strings.T("Gpu.NoFp64", Loc.Instance.Lang), g.ComputeRows[1].Value);
+                var row = ui.Vm.Tables.GpuCompute.Table!.Rows[0];
+                Assert.Equal(BenchTables.Dash, row[2].Text); // FP64 не поддерживается - прочерк, а не ноль
                 Assert.Equal(Strings.T("Tests.Done", Loc.Instance.Lang), g.Status);
             });
         }
@@ -88,7 +93,8 @@ public class GpuVmLaws
                 Assert.False(ui.Vm.Sensors.FastPolling);
                 Assert.True(g.LastThrottle!.Throttled);
                 Assert.Equal(ThrottleReason.Power, g.LastThrottle.Reason);
-                Assert.Contains(g.StressRows, r => r.Label == Strings.T("Gpu.AvgFps", Loc.Instance.Lang));
+                Assert.NotEqual(BenchTables.Dash, ui.Vm.Tables.GpuStress.Table!.Rows[0][1].Text); // средний FPS есть
+                Assert.StartsWith(Strings.T("Stress.Throttling", Loc.Instance.Lang), g.ThrottleText);
                 Assert.Equal("gpu.stress", ui.Vm.BenchHistory.Records[^1].TestId);
             }
             finally { ui.Close(); }

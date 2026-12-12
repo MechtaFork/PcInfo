@@ -257,6 +257,44 @@
         </Setter>
     </Style>
 
+    <!-- Выключатель-чип (этап 10: «Показывать сцену», «На весь экран»): тот же вид, что выбор, включён - рамка акцента. -->
+    <Style x:Key="ToggleChip" TargetType="ToggleButton">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="Padding" Value="12,5"/>
+        <Setter Property="Margin" Value="0,0,6,6"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid>
+                        <Border x:Name="B" Background="{DynamicResource GlassBg}" BorderBrush="{DynamicResource GlassBorder}"
+                                BorderThickness="1" CornerRadius="{DynamicResource ChipRadius}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <Border x:Name="Hi" BorderBrush="{DynamicResource BevelHi}" BorderThickness="1,1,0,0"/>
+                        <Border x:Name="Lo" BorderBrush="{DynamicResource BevelLo}" BorderThickness="0,0,1,1"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="B" Property="Background" Value="{DynamicResource GlassBgHover}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="B" Property="Background" Value="{DynamicResource GlassBgStrong}"/>
+                            <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            <Setter TargetName="Hi" Property="BorderBrush" Value="{DynamicResource BevelLo}"/>
+                            <Setter TargetName="Lo" Property="BorderBrush" Value="{DynamicResource BevelHi}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Поле ввода -->
     <Style TargetType="TextBox">
         <Setter Property="Foreground" Value="{DynamicResource FieldText}"/>

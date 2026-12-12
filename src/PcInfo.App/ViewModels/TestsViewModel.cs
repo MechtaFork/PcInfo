@@ -80,11 +80,11 @@ public sealed partial class TestsViewModel : ObservableObject
     public static readonly IReadOnlyDictionary<string, string> SectionTab = new Dictionary<string, string>
     {
         ["FullCard"] = "all", ["HistoryCard"] = "all",
-        ["StressCard"] = "cpu", ["ScoreSection"] = "cpu",
-        ["GpuCard"] = "gpu",
-        ["CacheSection"] = "mem", ["StabSection"] = "mem", ["MemCard"] = "mem",
+        ["StressCard"] = "cpu", ["ScoreCard"] = "cpu",
+        ["Gpu3DCard"] = "gpu", ["RayCard"] = "gpu", ["GpuComputeCard"] = "gpu", ["GpuStressCard"] = "gpu", ["VideoCard"] = "gpu",
+        ["CacheCard"] = "mem", ["StabCard"] = "mem", ["MemCard"] = "mem",
         ["DiskCard"] = "disk",
-        ["LatSection"] = "lat",
+        ["LatCard"] = "lat",
     };
 
     private IReadOnlyList<ChoiceOption>? _tabs;
@@ -93,11 +93,21 @@ public sealed partial class TestsViewModel : ObservableObject
 
     [ObservableProperty] private string _tab = "all";
 
+    private Action? _relabelTabs;
+
     private IReadOnlyList<ChoiceOption> MakeTabs()
     {
         var list = TabKeys.Select(k => new ChoiceOption(k, Strings.T("Tests.Tab." + k, Loc.Instance.Lang)) { IsChecked = k == "all" }).ToList();
-        Loc.Instance.Changed += () => { foreach (var t in list) t.Text = Strings.T("Tests.Tab." + t.Key, Loc.Instance.Lang); };
+        _relabelTabs = () => { foreach (var t in list) t.Text = Strings.T("Tests.Tab." + t.Key, Loc.Instance.Lang); };
+        Loc.Instance.Changed += _relabelTabs;
         return list;
+    }
+
+    /// <summary>Снять подписку на смену языка (иначе статический Loc держит модель и всё окно).</summary>
+    public void Detach()
+    {
+        if (_relabelTabs is not null) Loc.Instance.Changed -= _relabelTabs;
+        _relabelTabs = null;
     }
 
     [RelayCommand]
@@ -128,9 +138,18 @@ public sealed partial class TestsViewModel : ObservableObject
     /// <summary>Видеокарта: 3D-счёт, вычисления, стресс (этап 8).</summary>
     public GpuViewModel? Gpu { get; set; }
 
+    /// <summary>Трассировка лучей на процессоре и видеокарте (этап 10).</summary>
+    public RayViewModel? Ray { get; set; }
+
+    /// <summary>Видео: декодирование и кодирование (этап 10).</summary>
+    public VideoViewModel? Video { get; set; }
+
     /// <summary>Полный прогон и история (этап 9).</summary>
     public FullRunViewModel? FullRun { get; set; }
     public HistoryViewModel? History { get; set; }
+
+    /// <summary>Таблицы результатов всех карточек (этап 10).</summary>
+    public TableBoard? Tables { get; set; }
 
     /// <summary>Куда писать прогоны диска и памяти (история и сравнение).</summary>
     public BenchHistory? BenchHistory { get; set; }
@@ -165,6 +184,8 @@ public sealed partial class TestsViewModel : ObservableObject
             {
                 ["disk.seq.read"] = result.SeqRead, ["disk.seq.write"] = result.SeqWrite, ["disk.rnd.read"] = result.RndRead,
                 ["disk.rnd.write"] = result.RndWrite, ["disk.rnd.q32.read"] = result.RndReadQ32, ["disk.rnd.q32.write"] = result.RndWriteQ32,
+                ["disk.rnd.read.iops"] = result.RndReadIops, ["disk.rnd.write.iops"] = result.RndWriteIops,
+                ["disk.rnd.q32.read.iops"] = result.RndReadQ32Iops, ["disk.rnd.q32.write.iops"] = result.RndWriteQ32Iops,
             }.Where(kv => kv.Value > 0).ToDictionary(kv => kv.Key, kv => kv.Value), Note: Units.Bytes((long)mb << 20, Lang.En)));
             DiskStatus = Strings.T("Tests.Done", lang);
         }

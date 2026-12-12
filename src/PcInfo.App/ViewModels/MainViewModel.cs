@@ -38,14 +38,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Gpu = new GpuViewModel(services, Sensors, BenchHistory);
         Gpu.LoadAdapters();
         Tests.Gpu = Gpu;
+        Ray = new RayViewModel(services, BenchHistory, () => Gpu.SelectedAdapter);
+        Tests.Ray = Ray;
+        Video = new VideoViewModel(services, BenchHistory);
+        Tests.Video = Video;
         Tests.BenchHistory = BenchHistory;
+        Tables = new TableBoard(BenchHistory);
+        Tests.Tables = Tables;
         FullRun = new FullRunViewModel(this);
         Gate.Register(StressViewModel.GateName, "Gate.Stress", Stress, () => Stress.IsRunning);
         Gate.Register(PerfViewModel.GateName, "Gate.Perf", Perf, () => Perf.IsRunning);
         Gate.Register(TestsViewModel.GateName, "Gate.Tests", Tests, () => Tests.IsRunning);
         Gate.Register(GpuViewModel.GateName, "Gate.Gpu", Gpu, () => Gpu.IsRunning || Gpu.IsStressing);
+        Gate.Register(RayViewModel.GateName, "Gate.Ray", Ray, () => Ray.IsRunning);
+        Gate.Register(VideoViewModel.GateName, "Gate.Video", Video, () => Video.IsRunning);
         Gate.Register(FullRunViewModel.GateName, "Gate.Full", FullRun, () => FullRun.IsRunning);
-        Stress.Gate = Perf.Gate = Tests.Gate = Gpu.Gate = FullRun.Gate = Gate;
+        Stress.Gate = Perf.Gate = Tests.Gate = Gpu.Gate = Ray.Gate = Video.Gate = FullRun.Gate = Gate;
         History = new HistoryViewModel(BenchHistory);
         History.Refresh();
         Tests.FullRun = FullRun;
@@ -65,9 +73,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public StressViewModel Stress { get; }
     public PerfViewModel Perf { get; }
     public GpuViewModel Gpu { get; }
+    public RayViewModel Ray { get; }
+    public VideoViewModel Video { get; }
     public FullRunViewModel FullRun { get; }
     public HistoryViewModel History { get; }
     public PcInfo.Core.Bench.BenchHistory BenchHistory { get; }
+
+    /// <summary>Таблицы результатов всех тестов (этап 10).</summary>
+    public TableBoard Tables { get; }
     public AppSettings Settings => _settings;
 
     [ObservableProperty] private AppPage _page = AppPage.Hardware;
@@ -99,7 +112,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         if (value == AppPage.Ports && !Ports.Loaded) _ = Ports.RefreshAsync();
         if (value == AppPage.Report) RebuildReport();
-        if (value == AppPage.Tests) History.Refresh();
+        if (value == AppPage.Tests) { History.Refresh(); FullRun.RefreshCard(); }
     }
 
     [RelayCommand]
@@ -133,6 +146,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(LangCode));
         RebuildReport();
+        FullRun.RefreshCard();
     }
 
     public void RebuildReport()
@@ -167,11 +181,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         Loc.Instance.Changed -= OnLangChanged;
+        Tables.Dispose();
+        Gate.Dispose();
+        Tests.Detach();
         Hardware.Detach();
         Ports.Detach();
         Overview.Dispose();
         Stress.Dispose();
         Gpu.Dispose();
+        Video.Dispose();
         Sensors.Dispose();
     }
 }

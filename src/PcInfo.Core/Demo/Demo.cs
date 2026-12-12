@@ -80,11 +80,18 @@ public sealed class FakeGpuBench : PcInfo.Core.Gpu.IGpuBench
             new PcInfo.Core.Gpu.GpuAdapterInfo(1, "Microsoft Basic Render Driver", 0, true),
         };
 
-    public IReadOnlyList<double> RenderScene(int adapter, int scene, double seconds, CancellationToken ct, Action<double>? onFrame = null, int load = 1)
+    /// <summary>Сколько раз сцену показывали в окне (законы «показ не меняет баллы»).</summary>
+    public int Shown { get; private set; }
+
+    public IReadOnlyList<double> RenderScene(int adapter, PcInfo.Core.Gpu.SceneRequest req, CancellationToken ct, Action<double>? onFrame = null, PcInfo.Core.Gpu.ISceneView? view = null)
     {
         if (adapter > 1) throw new PcInfo.Core.Gpu.GpuUnavailableException("adapter " + adapter);
+        if (req.Scene is < 0 or > 2) throw new ArgumentOutOfRangeException(nameof(req));
         Renders++;
-        var ms = 2.0 + scene;
+        if (view is { IsOpen: true }) { Shown++; _ = view.Overlay(500, 2); }
+        var (scene, seconds, load) = (req.Scene, req.Seconds, req.Load);
+        // кадр тяжелее с разрешением: 1080p - 2 мс (сцена 0), 1440p - в 1,78 раза дольше
+        var ms = (2.0 + scene) * Math.Max(1, (double)req.Width * req.Height / (1920 * 1080));
         var frames = new List<double>();
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var n = seconds >= 1e6 ? int.MaxValue : (int)Math.Max(3, seconds * 1000 / ms);
@@ -106,6 +113,14 @@ public sealed class FakeGpuBench : PcInfo.Core.Gpu.IGpuBench
     }
 
     public float[] ComputeCheck(int adapter, float[] x, float a, float b, int iterations) => PcInfo.Core.Gpu.GpuMath.CpuCheck(x, a, b, iterations);
+
+    /// <summary>Трассировка: та же, что на процессоре, в маленьком разрешении (числа - как у видеокарты в 50 раз быстрее).</summary>
+    public PcInfo.Core.Gpu.RayResult RayTrace(int adapter, PcInfo.Core.Gpu.RayRequest req, CancellationToken ct, Action<PcInfo.Core.Gpu.RayImage>? onImage = null)
+    {
+        if (adapter > 1) throw new PcInfo.Core.Gpu.GpuUnavailableException("adapter " + adapter);
+        var r = PcInfo.Core.Gpu.RayTracer.RenderCpu(req with { MaxSamplesPerPixel = Math.Min(req.MaxSamplesPerPixel, 4) }, 2, ct, onImage);
+        return r with { Samples = r.Samples * 50 };
+    }
 }
 
 /// <summary>Поддельные счётчики Windows для «Обзора»: память 32 ГБ, два диска, сеть - детерминированно по шагу.</summary>
@@ -332,5 +347,93 @@ public sealed class FakeBenchFileSystem : IBenchFileSystem, IClock
             foreach (var _ in offsets) fs.Op(count, Math.Clamp(depth, 1, 8));
         }
         public void Dispose() { }
+    }
+}
+
+/// <summary>
+/// Поддельный тест видео для законов и кадров: видеоблок кодирует 4K за 8 мс на кадр, процессор - за 14 мс; декодирует
+/// 700 кадров в секунду на всех потоках вместе (9 потоков по 78 - не успевают за 60? успевают), процессор - 120.
+/// </summary>
+public sealed class FakeVideoBench : PcInfo.Core.Video.IVideoBench
+{
+    public bool HasHw { get; set; } = true;
+    public bool SwHevc { get; set; } = true;
+    public int Encodes { get; private set; }
+
+    public PcInfo.Core.Video.VideoCaps Caps() => HasHw
+        ? new(new[] { "NVIDIA H.264 Encoder MFT" }, new[] { "NVIDIA HEVC Encoder MFT" }, new[] { "NVIDIA GeForce RTX 5060 Ti (DXVA)" }, new[] { "NVIDIA GeForce RTX 5060 Ti (DXVA)" }, SwHevc)
+        : new(Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), SwHevc);
+
+    public PcInfo.Core.Video.EncodeResult Encode(PcInfo.Core.Video.EncodeRequest req, CancellationToken ct, IProgress<double>? progress = null)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (req.Engine == PcInfo.Core.Video.VideoEngine.Gpu && !HasHw) throw new PcInfo.Core.Video.VideoUnavailableException("no hardware encoder");
+        if (req.Engine == PcInfo.Core.Video.VideoEngine.Cpu && req.Codec == PcInfo.Core.Video.VideoCodec.Hevc && !SwHevc)
+            throw new PcInfo.Core.Video.VideoUnavailableException("no software HEVC");
+        Encodes++;
+        File.WriteAllBytes(req.OutPath, new byte[] { 0, 0, 0, 1 });
+        progress?.Report(1);
+        var ms = req.Engine == PcInfo.Core.Video.VideoEngine.Gpu ? 8.0 : 14.0;
+        return new(req.Frames, req.Frames * ms / 1000, 4);
+    }
+
+    public PcInfo.Core.Video.VideoInfo Probe(string path) =>
+        File.Exists(path) ? new("H.264", 3840, 2160, 60) : throw new PcInfo.Core.Video.VideoUnavailableException("open: " + path);
+
+    public PcInfo.Core.Video.DecodeResult Decode(string path, int streams, PcInfo.Core.Video.VideoEngine engine, double seconds, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        _ = Probe(path);
+        if (engine == PcInfo.Core.Video.VideoEngine.Gpu && !HasHw) throw new PcInfo.Core.Video.VideoUnavailableException("no DXVA");
+        var total = engine == PcInfo.Core.Video.VideoEngine.Gpu ? 700.0 : 120.0;
+        return new(streams, Enumerable.Repeat(total / streams, streams).ToList(), Math.Max(seconds, 0.001),
+            engine == PcInfo.Core.Video.VideoEngine.Gpu ? 95 : null);
+    }
+}
+
+/// <summary>
+/// Прогоны для кадров README и законов вида (этап 10): у каждого теста прошлый и этот прогон с правдоподобными числами
+/// ПК уровня Ryzen 7 5700X + RTX 5060 Ti, чтобы таблицы и карточка общего балла были заполнены.
+/// </summary>
+public static class DemoBench
+{
+    private static Dictionary<string, double> Scale(Dictionary<string, double> m, double k) =>
+        m.ToDictionary(kv => kv.Key, kv => kv.Key.Contains("latency") || kv.Key.Contains("drop") || kv.Key.Contains("temp") || kv.Key.EndsWith(".ms") ? kv.Value / k : kv.Value * k);
+
+    public static IReadOnlyList<PcInfo.Core.Bench.BenchRecord> Records(DateTime now)
+    {
+        var tests = new (string Id, Dictionary<string, double> M)[]
+        {
+            ("cpu.stress.mixed", new() { ["cpu.clock.start"] = 4650, ["cpu.clock.end"] = 4430, ["cpu.drop"] = 4.7, ["cpu.temp.max"] = 78.5, ["cpu.power.max"] = 88, ["cpu.ops"] = 2.1e9 }),
+            ("cpu.score", new() { ["score.int.1"] = 1012, ["score.int.n"] = 12450, ["score.float.1"] = 998, ["score.float.n"] = 10870, ["score.deflate.1"] = 1005, ["score.deflate.n"] = 9800,
+                ["score.aes.1"] = 1001, ["score.aes.n"] = 6100, ["score.sha256.1"] = 997, ["score.sha256.n"] = 14100, ["score.sort.1"] = 1003, ["score.sort.n"] = 10400 }),
+            ("mem.cache", new() { ["mem.l1.read"] = 3.1e11, ["mem.l1.write"] = 1.6e11, ["mem.l1.copy"] = 1.5e11, ["mem.l1.latency"] = 0.9, ["mem.l2.read"] = 1.2e11, ["mem.l2.write"] = 7e10,
+                ["mem.l2.copy"] = 8e10, ["mem.l2.latency"] = 2.6, ["mem.l3.read"] = 6e10, ["mem.l3.write"] = 4e10, ["mem.l3.copy"] = 4.5e10, ["mem.l3.latency"] = 10.2,
+                ["mem.ram.read"] = 3.8e10, ["mem.ram.write"] = 2.1e10, ["mem.ram.copy"] = 2.0e10, ["mem.ram.latency"] = 78.5 }),
+            ("mem.bench", new() { ["mem.read"] = 3.6e10, ["mem.write"] = 2.0e10, ["mem.copy"] = 1.9e10, ["mem.latency"] = 82.5, ["mem.errors"] = 0 }),
+            ("mem.stability", new() { ["mem.checked"] = 4L << 30, ["mem.passes"] = 2, ["mem.errors"] = 0 }),
+            ("disk", new() { ["disk.seq.read"] = 3.4e9, ["disk.seq.write"] = 3.1e9, ["disk.rnd.read"] = 70e6, ["disk.rnd.write"] = 210e6, ["disk.rnd.read.iops"] = 17000,
+                ["disk.rnd.write.iops"] = 51000, ["disk.rnd.q32.read"] = 1.6e9, ["disk.rnd.q32.write"] = 1.3e9, ["disk.rnd.q32.read.iops"] = 390000, ["disk.rnd.q32.write.iops"] = 320000 }),
+            ("timer.latency", new() { ["timer.jitter.ms"] = 0.42, ["timer.jitter.p99.ms"] = 1.31, ["timer.jitter.max.ms"] = 2.05, ["thread.missed"] = 3, ["thread.gap.max.ms"] = 0.41,
+                ["dpc.mean.ms"] = 0.012, ["dpc.p99.ms"] = 0.085, ["dpc.max.ms"] = 0.312, ["dpc.count"] = 41200 }),
+            ("gpu.stress", new() { ["gpu.stress.fps"] = 47, ["gpu.temp.max"] = 66, ["gpu.power.max"] = 178 }),
+            ("gpu.3d", new() { ["gpu.city.1080.fps"] = 221, ["gpu.city.1080.low"] = 190, ["gpu.cubes.1080.fps"] = 305, ["gpu.cubes.1080.low"] = 262, ["gpu.particles.1080.fps"] = 452,
+                ["gpu.particles.1080.low"] = 380, ["gpu.city.1440.fps"] = 126, ["gpu.city.1440.low"] = 110, ["gpu.cubes.1440.fps"] = 228, ["gpu.cubes.1440.low"] = 196,
+                ["gpu.particles.1440.fps"] = 316, ["gpu.particles.1440.low"] = 270 }),
+            ("gpu.compute", new() { ["gpu.fp32"] = 22700, ["gpu.fp64"] = 355, ["gpu.mem"] = 412 }),
+            ("rt", new() { ["rt.cpu.msps"] = 9.5, ["rt.cpu.seconds"] = 15, ["rt.gpu.msps"] = 8600, ["rt.gpu.seconds"] = 15 }),
+            ("video.dec", new() { ["video.dec.gpu.1.fps"] = 722, ["video.dec.gpu.1.drop"] = 0, ["video.dec.gpu.1.load"] = 96, ["video.dec.gpu.4.fps"] = 188, ["video.dec.gpu.4.drop"] = 0,
+                ["video.dec.gpu.4.load"] = 98, ["video.dec.gpu.9.fps"] = 73, ["video.dec.gpu.9.drop"] = 0, ["video.dec.gpu.9.load"] = 91, ["video.dec.cpu.1.fps"] = 124, ["video.dec.cpu.1.drop"] = 0 }),
+            ("video.enc", new() { ["video.enc.h264.cpu"] = 73.6, ["video.enc.h264.gpu"] = 117, ["video.enc.hevc.cpu"] = 21.4, ["video.enc.hevc.gpu"] = 156 }),
+        };
+        var list = new List<PcInfo.Core.Bench.BenchRecord>();
+        var old = now.AddDays(-1).AddHours(-2);
+        foreach (var (id, m) in tests) list.Add(new(id, old, Scale(m, 0.97)));
+        var full = new Dictionary<string, double>();
+        foreach (var (_, m) in tests) foreach (var (k, v) in m) full[k] = v;
+        list.Add(new(PcInfo.Core.Bench.ScoreCard.FullId, old.AddMinutes(10), PcInfo.Core.Bench.Points.Derive(Scale(full, 0.97))));
+        foreach (var (id, m) in tests) list.Add(new(id, now, m));
+        list.Add(new(PcInfo.Core.Bench.ScoreCard.FullId, now.AddMinutes(10), PcInfo.Core.Bench.Points.Derive(full)));
+        return list;
     }
 }

@@ -10,14 +10,13 @@ using Vortice.Mathematics;
 namespace PcInfo.Platform;
 
 /// <summary>
-/// Тест видеокарты на DirectX 11 через Vortice (MIT): рисует в текстуру 1280×720 без окна, вычислительные шейдеры
+/// Тест видеокарты на DirectX 11 через Vortice (MIT): сцены реального времени в текстуру нужного разрешения (показ в окне -
+/// D3D11Scenes.cs), трассировка лучей, вычислительные шейдеры
 /// для FP32/FP64, копирование буфера для памяти. Устройство создаётся на тест и освобождается в конце (закон: 20
 /// прогонов без роста хэндлов). Ничего не устанавливает: DirectX и компилятор шейдеров есть в Windows.
 /// </summary>
-public sealed class D3D11Bench : IGpuBench
+public sealed partial class D3D11Bench : IGpuBench
 {
-    public const int Width = 1280, Height = 720;
-
     public IReadOnlyList<GpuAdapterInfo> Adapters()
     {
         var list = new List<GpuAdapterInfo>();
@@ -38,7 +37,7 @@ public sealed class D3D11Bench : IGpuBench
         return list;
     }
 
-    private sealed class Device : IDisposable
+    internal sealed class Device : IDisposable
     {
         public ID3D11Device D = null!;
         public ID3D11DeviceContext C = null!;
@@ -55,7 +54,7 @@ public sealed class D3D11Bench : IGpuBench
                     using var factory = DXGI.CreateDXGIFactory1<IDXGIFactory1>();
                     if (factory.EnumAdapters1((uint)adapter, out a).Failure) throw new GpuUnavailableException("adapter " + adapter);
                 }
-                var r = D3D11.D3D11CreateDevice(a, a is null ? DriverType.Warp : DriverType.Unknown, DeviceCreationFlags.None, levels,
+                var r = D3D11.D3D11CreateDevice(a, a is null ? DriverType.Warp : DriverType.Unknown, DeviceCreationFlags.BgraSupport, levels,
                     out ID3D11Device? device, out ID3D11DeviceContext? context);
                 if (r.Failure || device is null || context is null) throw new GpuUnavailableException("D3D11CreateDevice " + r.Code.ToString("X8"));
                 return new Device { D = device, C = context };
@@ -91,98 +90,10 @@ public sealed class D3D11Bench : IGpuBench
         }
     }
 
-    private static byte[] Compile(string src, string entry, string profile)
+    internal static byte[] Compile(string src, string entry, string profile)
     {
         try { return Compiler.Compile(src, entry, "pcinfo.hlsl", profile, ShaderFlags.OptimizationLevel3).ToArray(); }
         catch (Exception e) { throw new GpuUnavailableException("shader " + entry + ": " + e.Message); }
-    }
-
-    // Геометрия без буферов вершин: треугольники строятся из SV_VertexID / SV_InstanceID.
-    private const string SceneHlsl = """
-        struct VsOut { float4 pos : SV_Position; float3 n : NORMAL; float2 uv : TEXCOORD0; };
-        VsOut VsObjects(uint vid : SV_VertexID, uint iid : SV_InstanceID)
-        {
-            float a = iid * 0.61803398875 * 6.2831853;
-            float r = frac(iid * 0.0001234 + 0.5);
-            float2 c = float2(cos(a), sin(a)) * r;
-            float2 corner = float2(vid == 1, vid == 2) * 0.02 - 0.01;
-            VsOut o;
-            o.pos = float4(c + corner, frac(iid * 0.37), 1);
-            o.n = normalize(float3(corner, 0.05 + r));
-            o.uv = corner * 50 + 0.5;
-            return o;
-        }
-        VsOut VsFull(uint vid : SV_VertexID, uint iid : SV_InstanceID)
-        {
-            float2 uv = float2((vid << 1) & 2, vid & 2);
-            VsOut o;
-            o.pos = float4(uv * float2(2, -2) + float2(-1, 1), 0.5, 1);
-            o.n = float3(0, 0, 1);
-            o.uv = uv + iid * 0.01;
-            return o;
-        }
-        float4 PsObjects(VsOut i) : SV_Target
-        {
-            float l = saturate(dot(i.n, normalize(float3(0.3, 0.5, 0.8))));
-            return float4(i.uv * l, l, 1);
-        }
-        float4 PsLighting(VsOut i) : SV_Target
-        {
-            float3 c = 0;
-            [loop] for (int k = 0; k < 24; k++)
-            {
-                float2 p = float2(sin(k * 1.7), cos(k * 2.3)) * 0.8;
-                float d = length(i.uv - p * 0.5 - 0.5) + 0.05;
-                float3 n = normalize(float3(i.uv - 0.5, 0.4));
-                c += saturate(dot(n, normalize(float3(p, 1)))) / (d * d * 40) * float3(frac(k * 0.3), frac(k * 0.7), frac(k * 0.11));
-            }
-            return float4(c, 1);
-        }
-        float4 PsEffects(VsOut i) : SV_Target
-        {
-            float2 p = i.uv * 8;
-            float v = 0;
-            [loop] for (int k = 0; k < 48; k++)
-            {
-                p = float2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * 1.07 + 0.31;
-                v += sin(p.x) * cos(p.y);
-            }
-            return float4(frac(v), frac(v * 1.3), frac(v * 1.7), 1);
-        }
-        """;
-
-    public IReadOnlyList<double> RenderScene(int adapter, int scene, double seconds, CancellationToken ct, Action<double>? onFrame = null, int load = 1)
-    {
-        load = Math.Clamp(load, 1, 256);
-        if (scene is < 0 or > 2) throw new ArgumentOutOfRangeException(nameof(scene));
-        using var dev = Device.Create(adapter);
-        using var tex = dev.D.CreateTexture2D(new Texture2DDescription(Format.R8G8B8A8_UNorm, Width, Height, 1, 1, BindFlags.RenderTarget));
-        using var rtv = dev.D.CreateRenderTargetView(tex);
-        var full = scene != 0;
-        using var vs = dev.D.CreateVertexShader(Compile(SceneHlsl, full ? "VsFull" : "VsObjects", "vs_5_0"));
-        using var ps = dev.D.CreatePixelShader(Compile(SceneHlsl, scene switch { 0 => "PsObjects", 1 => "PsLighting", _ => "PsEffects" }, "ps_5_0"));
-        var c = dev.C;
-        c.OMSetRenderTargets(rtv);
-        c.RSSetViewport(new Viewport(0, 0, Width, Height));
-        c.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
-        c.VSSetShader(vs);
-        c.PSSetShader(ps);
-        var times = new List<double>();
-        var total = Stopwatch.StartNew();
-        var frame = new Stopwatch();
-        while (total.Elapsed.TotalSeconds < seconds || times.Count < 3)
-        {
-            ct.ThrowIfCancellationRequested();
-            frame.Restart();
-            c.ClearRenderTargetView(rtv, new Color4(0.05f, 0.05f, 0.08f, 1));
-            if (full) c.DrawInstanced(3, (uint)(4 * load), 0, 0);   // 4 слоя на весь кадр (стресс - больше)
-            else c.DrawInstanced(3, (uint)(200_000 * load), 0, 0);  // много мелких объектов
-            dev.Finish();
-            var ms = frame.Elapsed.TotalMilliseconds;
-            if (times.Count < 200_000) times.Add(ms); // долгий стресс: времена дальше не копим, только сообщаем
-            onFrame?.Invoke(ms);
-        }
-        return times;
     }
 
     private const string ComputeHlsl = """

@@ -12,6 +12,7 @@
     <c:BoolToVisibilityConverter x:Key="BoolToVis"/>
     <c:ToGridLengthConverter x:Key="ToGridLength"/>
     <c:NotConverter x:Key="Not"/>
+    <c:EqualsToVisibilityConverter x:Key="EqualsToVis"/>
     <c:BoolToVisibilityConverter x:Key="BoolToCollapsedInverse" Invert="True"/>
 
     <!-- Строки «подпись - значение». Колонка подписей общая на карточку (SharedSizeGroup),

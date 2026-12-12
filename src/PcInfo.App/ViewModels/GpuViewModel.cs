@@ -12,9 +12,10 @@ using PcInfo.Core.Sensors;
 namespace PcInfo.App.ViewModels;
 
 /// <summary>
-/// Этап 8: видеокарта на DirectX 11 - 3D-счёт (3 сцены, средний FPS и 1 % низких, баллы от эталона), вычисления
-/// (FP32, FP64 или «не поддерживается», память), стресс видеокарты и совместный стресс с процессором (только «Стоп»
-/// или срок), троттлинг тем же анализатором, что у процессора. Рисует в текстуру - окон не открывает.
+/// Этапы 8 и 10: видеокарта на DirectX 11 - сцены реального времени (ночной город, кубики Рубика, частицы) в 1080p и
+/// 1440p, средний FPS и 1 % низких, абсолютные баллы; вычисления (FP32, FP64 или «не поддерживается», память); стресс
+/// видеокарты и совместный стресс с процессором (только «Стоп» или срок), троттлинг тем же анализатором, что у
+/// процессора. Сцену видно в окне (выключатель «Показывать сцену», окно или весь экран, FPS поверх).
 /// </summary>
 public sealed partial class GpuViewModel : ObservableObject, IDisposable
 {
@@ -32,6 +33,7 @@ public sealed partial class GpuViewModel : ObservableObject, IDisposable
     private double _t0 = double.NaN;
     private readonly System.Diagnostics.Stopwatch _run = new();
     private BenchRecord? _prev3d, _prevCompute, _prevStress;
+    private ISceneHost? _stressHost;
 
     public GpuViewModel(AppServices services, SensorsViewModel sensors, BenchHistory history)
     {
@@ -67,10 +69,10 @@ public sealed partial class GpuViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _isStressing;
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private string _stageText = "";
-    [ObservableProperty] private IReadOnlyList<InfoRow> _sceneRows = Array.Empty<InfoRow>();
-    [ObservableProperty] private IReadOnlyList<InfoRow> _computeRows = Array.Empty<InfoRow>();
-    [ObservableProperty] private IReadOnlyList<InfoRow> _stressRows = Array.Empty<InfoRow>();
     [ObservableProperty] private string _compareText = "";
+
+    /// <summary>Вывод о троттлинге после стресса одной строкой над таблицей.</summary>
+    [ObservableProperty] private string _throttleText = "";
     [ObservableProperty] private string _liveText = "";
     [ObservableProperty] private IReadOnlyList<SensorPoint> _fpsPoints = Array.Empty<SensorPoint>();
     [ObservableProperty] private IReadOnlyList<SensorPoint> _clockPoints = Array.Empty<SensorPoint>();
@@ -90,7 +92,8 @@ public sealed partial class GpuViewModel : ObservableObject, IDisposable
 
     public double SceneSeconds { get; set; } = 3;
     public double ComputeSeconds { get; set; } = 0.5;
-    public int StressLoad { get; set; } = 64;
+    /// <summary>Во сколько раз тяжелее кадр стресса (сэмплов на пиксель города): видеокарта занята вся, FPS ~30-60.</summary>
+    public int StressLoad { get; set; } = 6;
     public int CpuThreads { get; set; } = Environment.ProcessorCount;
     public ThreadPriority CpuPriority { get; set; } = ThreadPriority.Normal;
     public TimeSpan? DurationOverride { get; set; }
@@ -127,8 +130,6 @@ public sealed partial class GpuViewModel : ObservableObject, IDisposable
     {
         var lang = Loc.Instance.Lang;
         foreach (var d in Durations) d.Text = d.Key == "0" ? Strings.T("Stress.Unlimited", lang) : Strings.F("Stress.Minutes", lang, d.Key);
-        if (LastScenes is { } s) SceneRows = SceneRowsOf(s, lang);
-        if (LastCompute is { } c) ComputeRows = ComputeRowsOf(c, lang);
     }
 
     [RelayCommand]
@@ -171,60 +172,88 @@ public sealed partial class GpuViewModel : ObservableObject, IDisposable
         return null;
     }
 
+    /// <summary>Показывать сцену в окне (этап 10, Алексей 30.10: «молча - плохо»; выключатель «Показывать сцену»).</summary>
+    [ObservableProperty] private bool _showScene = true;
+
+    /// <summary>Окно сцены на весь экран (иначе окно 960×540).</summary>
+    [ObservableProperty] private bool _fullScreen;
+
+    /// <summary>Создать окно сцены (ставит окно программы; законы - невидимое или поддельное). null - показывать негде.</summary>
+    public Func<bool, ISceneHost>? SceneHostFactory { get; set; }
+
+    /// <summary>Какая карточка идёт: 3d, compute, stress, rt (ход теста виден только в ней).</summary>
+    [ObservableProperty] private string _runningPart = "";
+
+    /// <summary>Разрешения сцен: 1080p и 1440p.</summary>
+    public static IReadOnlyList<(string Key, int Width, int Height)> Resolutions => Points.Resolutions;
+
+    private ISceneHost? OpenHost()
+    {
+        if (!ShowScene || SceneHostFactory is null) return null;
+        try { return SceneHostFactory(FullScreen); }
+        catch (Exception) { return null; }
+    }
+
     [RelayCommand]
     public async Task Run3DAsync()
     {
         var seconds = SceneSeconds;
-        var r = await RunAsync("Gpu.3D", (b, a, ct) => Enumerable.Range(0, GpuMath.Scenes.Length).Select(scene =>
-        {
-            var f = GpuMath.Frames(b.RenderScene(a, scene, seconds, ct));
-            return new GpuSceneResult(GpuMath.Scenes[scene], f, GpuMath.SceneScore(scene, f));
-        }).ToList());
-        if (r is null) return;
-        LastScenes = r;
         var lang = Loc.Instance.Lang;
-        SceneRows = SceneRowsOf(r, lang);
-        var metrics = r.ToDictionary(x => "gpu." + x.Scene + ".fps", x => x.Stats.AvgFps);
-        metrics["gpu.score"] = CpuScore.Total(r.Select(x => x.Score));
-        _prev3d = _history.Last("gpu.3d");
-        var rec = new BenchRecord("gpu.3d", _services.WallClock(), metrics, metrics["gpu.score"]);
-        _history.Add(rec);
-        CompareText = _prev3d is null ? Strings.T("Stress.FirstRun", lang) : StressViewModel.CompareLine(_prev3d, rec, "gpu.score", lang);
-    }
-
-    public static IReadOnlyList<InfoRow> SceneRowsOf(IReadOnlyList<GpuSceneResult> r, Lang lang)
-    {
-        var rows = r.Select(x => new InfoRow(Strings.T("Gpu.Scene." + x.Scene, lang), Strings.F("Gpu.SceneRow", lang,
-            Units.Number(x.Stats.AvgFps, 0, lang), Units.Number(x.Stats.Low1Fps, 0, lang), Units.Number(x.Score, 0, lang)))).ToList();
-        rows.Insert(0, new InfoRow(Strings.T("Score.Total", lang), Units.Number(CpuScore.Total(r.Select(x => x.Score)), 0, lang)));
-        return rows;
+        RunningPart = "3d";
+        var host = OpenHost();
+        try
+        {
+            var r = await RunAsync("Gpu.3D", (b, a, ct) =>
+            {
+                var list = new List<GpuSceneResult>();
+                foreach (var (res, w, h) in Resolutions)
+                    for (var scene = 0; scene < GpuMath.Scenes.Length; scene++)
+                    {
+                        host?.SetTitle(Strings.T("Gpu.Scene." + GpuMath.Scenes[scene], lang) + " · " + w + "×" + h);
+                        var f = GpuMath.Frames(b.RenderScene(a, new SceneRequest(scene, w, h, seconds), ct, null, host));
+                        var pts = f.AvgFps * w * h / 1e6 * Points.SceneWeights[GpuMath.Scenes[scene]];
+                        list.Add(new GpuSceneResult(GpuMath.Scenes[scene], res, f, pts));
+                    }
+                return list;
+            });
+            if (r is null) return;
+            LastScenes = r;
+            var metrics = new Dictionary<string, double>();
+            foreach (var x in r)
+            {
+                metrics[$"gpu.{x.Scene}.{x.Resolution}.fps"] = x.Stats.AvgFps;
+                metrics[$"gpu.{x.Scene}.{x.Resolution}.low"] = x.Stats.Low1Fps;
+            }
+            var total = r.Sum(x => x.Score);
+            metrics["gpu.score"] = total;
+            _prev3d = _history.Last("gpu.3d");
+            var rec = new BenchRecord("gpu.3d", _services.WallClock(), metrics, total);
+            _history.Add(rec);
+            CompareText = _prev3d is null ? Strings.T("Stress.FirstRun", lang) : StressViewModel.CompareLine(_prev3d, rec, "gpu.score", lang);
+        }
+        finally
+        {
+            host?.Close();
+            RunningPart = "";
+        }
     }
 
     [RelayCommand]
     public async Task RunComputeAsync()
     {
         var seconds = ComputeSeconds;
-        var r = await RunAsync("Gpu.Compute", (b, a, ct) => b.Compute(a, seconds, ct));
+        RunningPart = "compute";
+        GpuComputeResult? r;
+        try { r = await RunAsync("Gpu.Compute", (b, a, ct) => b.Compute(a, seconds, ct)); }
+        finally { RunningPart = ""; }
         if (r is null) return;
         LastCompute = r;
-        ComputeRows = ComputeRowsOf(r, Loc.Instance.Lang);
         var metrics = new Dictionary<string, double> { ["gpu.fp32"] = r.Fp32Gflops, ["gpu.mem"] = r.MemoryGBps };
         if (r.Fp64Gflops is { } d) metrics["gpu.fp64"] = d;
         _prevCompute = _history.Last("gpu.compute");
         var rec = new BenchRecord("gpu.compute", _services.WallClock(), metrics);
         _history.Add(rec);
         CompareText = _prevCompute is null ? Strings.T("Stress.FirstRun", Loc.Instance.Lang) : StressViewModel.CompareLine(_prevCompute, rec, "gpu.fp32", Loc.Instance.Lang);
-    }
-
-    public static IReadOnlyList<InfoRow> ComputeRowsOf(GpuComputeResult r, Lang lang)
-    {
-        string G(double v) => Units.Number(v, 0, lang) + (lang == Lang.Ru ? " ГФлопс" : " GFLOPS");
-        return new[]
-        {
-            new InfoRow("FP32", G(r.Fp32Gflops)),
-            new InfoRow("FP64", r.Fp64Gflops is { } d ? G(d) : Strings.T("Gpu.NoFp64", lang)),
-            new InfoRow(Strings.T("Gpu.Memory", lang), Units.Number(r.MemoryGBps, 0, lang) + (lang == Lang.Ru ? " ГБ/с" : " GB/s")),
-        };
     }
 
     /// <summary>Стресс видеокарты; <paramref name="withCpu"/> - вместе со стрессом процессора (совместный).</summary>
@@ -236,7 +265,6 @@ public sealed partial class GpuViewModel : ObservableObject, IDisposable
         if (Bench is not { } bench || !HasGpu) { Status = Strings.T("Gpu.None", lang); return; }
         foreach (var s in new[] { _fps, _clock, _temp, _power, _load }) s.Clear();
         FpsPoints = ClockPoints = TempPoints = PowerPoints = Array.Empty<SensorPoint>();
-        StressRows = Array.Empty<InfoRow>();
         // новый прогон - с нуля: раньше ChartNow оставался от прошлого (Math.Max), и линии нового начинались из середины
         ChartNow = 0;
         _t0 = double.NaN;
@@ -256,10 +284,14 @@ public sealed partial class GpuViewModel : ObservableObject, IDisposable
             _cpu.Start();
         }
         _run.Restart();
-        _gpuTask = Task.Run(() => bench.RenderScene(adapter, 2, seconds, token, ms =>
+        RunningPart = "stress";
+        _stressHost = OpenHost();
+        _stressHost?.SetTitle(Strings.T(withCpu ? "Gpu.Combined" : "Gpu.Stress", lang));
+        var host = _stressHost;
+        _gpuTask = Task.Run(() => bench.RenderScene(adapter, new SceneRequest(0, 1920, 1080, seconds, load), token, ms =>
         {
             lock (_gate) { _frames++; _frameMsSum += ms; }
-        }, load), token);
+        }, host), token);
         IsStressing = true;
         IsRunning = true;
         Status = Strings.T(withCpu ? "Gpu.Stress.CombinedRunning" : "Gpu.Stress.Running", lang);
@@ -344,6 +376,9 @@ public sealed partial class GpuViewModel : ObservableObject, IDisposable
         var failed = _gpuTask is { IsFaulted: true } ? _gpuTask.Exception?.InnerException : null;
         _timer?.Stop();
         _timer = null;
+        _stressHost?.Close();
+        _stressHost = null;
+        RunningPart = "";
         _sensors.SetFastPolling(false);
         _run.Stop();
         IsStressing = false;
@@ -353,6 +388,7 @@ public sealed partial class GpuViewModel : ObservableObject, IDisposable
         try { limit = _sensors.Monitor.Limits.Gpu; } catch { /* без порога */ }
         var result = ThrottleAnalyzer.Analyze(_clock.Points, _temp.Points, _power.Points, limit);
         LastThrottle = result;
+        ThrottleText = Strings.T("Stress.Throttling", lang) + ": " + StressViewModel.Verdict(result, lang);
         var fpsValues = _fps.Points.Select(p => p.Value).ToList();
         var metrics = new Dictionary<string, double> { ["gpu.seconds"] = _run.Elapsed.TotalSeconds };
         if (fpsValues.Count > 0) metrics["gpu.stress.fps"] = fpsValues.Average();
@@ -364,11 +400,6 @@ public sealed partial class GpuViewModel : ObservableObject, IDisposable
         _prevStress = _history.Last(id);
         var rec = new BenchRecord(id, _services.WallClock(), metrics, Note: stopped ? "stop" : "time");
         _history.Add(rec);
-        var rows = StressViewModel.ResultRowsOf(result, new BenchRecord(id, rec.When, new Dictionary<string, double>()), lang).Take(2).ToList();
-        if (metrics.TryGetValue("gpu.stress.fps", out var f)) rows.Add(new InfoRow(Strings.T("Gpu.AvgFps", lang), Units.Number(f, 0, lang)));
-        if (metrics.TryGetValue("gpu.temp.max", out var t2)) rows.Add(new InfoRow(Strings.T("Stress.TempMax", lang), Units.Celsius(t2, lang)));
-        if (metrics.TryGetValue("gpu.power.max", out var p2)) rows.Add(new InfoRow(Strings.T("Stress.PowerMax", lang), Units.Number(p2, 0, lang) + (lang == Lang.Ru ? " Вт" : " W")));
-        StressRows = rows;
         Status = failed is GpuUnavailableException g ? Strings.F("Gpu.Failed", lang, g.Message) : Strings.T(stopped ? "Stress.Stopped" : "Stress.Done", lang);
         CompareText = _prevStress is null || !metrics.ContainsKey("gpu.stress.fps") ? Strings.T("Stress.FirstRun", lang)
             : StressViewModel.CompareLine(_prevStress, rec, "gpu.stress.fps", lang);

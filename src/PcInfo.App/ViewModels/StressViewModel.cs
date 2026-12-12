@@ -34,7 +34,7 @@ public sealed partial class StressViewModel : ObservableObject, IDisposable
     private DispatcherTimer? _timer;
     private double _t0 = double.NaN;
     private BenchRecord? _previous;
-    private readonly BoundedSeries _clock = new(), _load = new(), _temp = new(), _power = new();
+    private readonly BoundedSeries _clock = new(), _load = new(), _temp = new(), _power = new(), _fan = new();
 
     /// <summary>Сроки: 2 / 5 / 15 / 30 мин / без ограничения (этап 10: добавлено «2 мин»); по умолчанию 5.</summary>
     public static readonly int[] DurationMinutes = { 2, 5, 15, 30, 0 };
@@ -92,6 +92,14 @@ public sealed partial class StressViewModel : ObservableObject, IDisposable
     partial void OnLoadPointsChanged(IReadOnlyList<SensorPoint> value) => OnPropertyChanged(nameof(HasCharts));
     [ObservableProperty] private double _chartWindow = 60;
     [ObservableProperty] private IReadOnlyList<InfoRow> _resultRows = Array.Empty<InfoRow>();
+
+    /// <summary>Разбор «температура в начале стресса выше, чем потом» (замечание Алексея 30.10).</summary>
+    [ObservableProperty] private string _tempStartText = "";
+
+    public TempStartResult? LastTempStart { get; private set; }
+
+    /// <summary>Вывод о троттлинге одной строкой над таблицей («Троттлинг: нет» / «частота упала на ...»).</summary>
+    [ObservableProperty] private string _throttleText = "";
     [ObservableProperty] private string _compareText = "";
     [ObservableProperty] private string _liveText = "";
 
@@ -143,10 +151,12 @@ public sealed partial class StressViewModel : ObservableObject, IDisposable
     public void Start()
     {
         if (IsRunning || !(Gate?.CanStart(GateName) ?? true)) return;
-        foreach (var s in new[] { _clock, _load, _temp, _power }) s.Clear();
+        foreach (var s in new[] { _clock, _load, _temp, _power, _fan }) s.Clear();
+        TempStartText = "";
         ClockPoints = LoadPoints = TempPoints = PowerPoints = Array.Empty<SensorPoint>();
         _t0 = double.NaN;
         ResultRows = Array.Empty<InfoRow>();
+        ThrottleText = "";
         CompareText = "";
         LastResult = null;
         _session = new StressSession(SelectedKind, Math.Max(1, Threads), DurationOverride ?? SelectedDuration, Priority);
@@ -183,6 +193,9 @@ public sealed partial class StressViewModel : ObservableObject, IDisposable
         _load.Add(rel, cpu.Percent);
         _temp.Add(rel, cpu.TempC);
         _power.Add(rel, power);
+        // обороты вентиляторов процессора и платы (наибольшие) - для разбора «температура в начале выше»
+        var fan = readings.Where(r => r.Kind == SensorKind.Fan && r.DeviceKind != DeviceKind.Gpu && r.Value is > 0).Select(r => r.Value).DefaultIfEmpty(null).Max();
+        _fan.Add(rel, fan);
         ClockPoints = _clock.ToArray();
         LoadPoints = _load.ToArray();
         TempPoints = _temp.ToArray();
@@ -219,6 +232,8 @@ public sealed partial class StressViewModel : ObservableObject, IDisposable
         double? limit = null;
         try { limit = _sensors.Monitor.Limits.Cpu; } catch { /* без порога - причина по своему максимуму */ }
         var result = ThrottleAnalyzer.Analyze(_clock.Points, _temp.Points, _power.Points, limit);
+        LastTempStart = TempStart.Analyze(_temp.Points, _fan.Points, _clock.Points);
+        TempStartText = TempStart.Explain(LastTempStart, Loc.Instance.Lang) ?? "";
         var seconds = Math.Max(s.Elapsed.TotalSeconds, 1e-3);
         var metrics = new Dictionary<string, double> { ["cpu.ops"] = s.Ops / seconds, ["cpu.seconds"] = seconds, ["cpu.threads"] = s.ThreadCount };
         if (result.BaseMhz is { } b) metrics["cpu.clock.start"] = b;
@@ -243,6 +258,7 @@ public sealed partial class StressViewModel : ObservableObject, IDisposable
     private void ShowResult(ThrottleResult r, BenchRecord rec, Lang lang, BenchRecord? previous)
     {
         ResultRows = ResultRowsOf(r, rec, lang);
+        ThrottleText = Strings.T("Stress.Throttling", lang) + ": " + Verdict(r, lang);
         CompareText = previous is null ? Strings.T("Stress.FirstRun", lang) : CompareLine(previous, rec, "cpu.ops", lang);
     }
 
@@ -250,10 +266,7 @@ public sealed partial class StressViewModel : ObservableObject, IDisposable
     {
         string T(string k) => Strings.T(k, lang);
         var rows = new List<InfoRow>();
-        var verdict = r.Reason == ThrottleReason.NoData ? T("Stress.NoClock")
-            : r.Throttled ? Strings.F("Stress.Throttled", lang, Units.Number(r.DropPercent ?? 0, 1, lang), Units.Number(r.AfterSeconds ?? 0, 0, lang),
-                T("Stress.Reason." + r.Reason))
-            : T("Stress.NotThrottled");
+        var verdict = Verdict(r, lang);
         rows.Add(new InfoRow(T("Stress.Throttling"), verdict));
         if (r.BaseMhz is { } b && r.EndMhz is { } e && double.IsFinite(e))
             rows.Add(new InfoRow(T("Stress.Clock"), $"{Units.Mhz((int)Math.Round(b), lang)} → {Units.Mhz((int)Math.Round(e), lang)}"));
@@ -263,6 +276,13 @@ public sealed partial class StressViewModel : ObservableObject, IDisposable
         if (rec.Metrics.TryGetValue("cpu.seconds", out var sec)) rows.Add(new InfoRow(T("Stress.Duration"), Units.Number(sec, 0, lang) + (lang == Lang.Ru ? " с" : " s")));
         return rows;
     }
+
+    /// <summary>Вывод о троттлинге: нет данных о частоте / упала на X % через Y с, причина / нет.</summary>
+    public static string Verdict(ThrottleResult r, Lang lang) =>
+        r.Reason == ThrottleReason.NoData ? Strings.T("Stress.NoClock", lang)
+        : r.Throttled ? Strings.F("Stress.Throttled", lang, Units.Number(r.DropPercent ?? 0, 1, lang), Units.Number(r.AfterSeconds ?? 0, 0, lang),
+            Strings.T("Stress.Reason." + r.Reason, lang))
+        : Strings.T("Stress.NotThrottled", lang);
 
     /// <summary>«Сравнение с прошлым прогоном: +3,1 % (лучше)».</summary>
     public static string CompareLine(BenchRecord previous, BenchRecord current, string key, Lang lang)

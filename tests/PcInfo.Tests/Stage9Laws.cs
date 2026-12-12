@@ -15,29 +15,33 @@ namespace PcInfo.Tests;
 public class Stage9Laws
 {
     [Fact]
-    public void Баллы_частей_монотонны_а_общий_их_сумма()
+    public void Баллы_абсолютные_монотонны_а_общий_сумма_частей()
     {
+        var keys = new[] { "score.int.1", "score.float.n", "score.sort.1", "mem.ram.read", "mem.ram.write", "mem.ram.latency", "mem.l1.read",
+            "disk.seq.read", "disk.rnd.q32.read", "gpu.city.1080.fps", "gpu.particles.1440.fps", "gpu.fp32", "gpu.mem", "rt.cpu.msps", "rt.gpu.msps" };
         var r = new Random(411);
         for (var i = 0; i < 3000; i++)
         {
             var m = new Dictionary<string, double>();
-            foreach (var k in new[] { "score.single", "score.multi", "mem.ram.read", "mem.ram.latency", "disk.seq.read", "disk.rnd.q32.read", "gpu.score" })
-                if (r.Next(4) > 0) m[k] = r.NextDouble() * 5e9 + 1;
-            var p = FullRun.Parts(m);
+            foreach (var k in keys)
+                if (r.Next(4) > 0) m[k] = r.NextDouble() * (k.StartsWith("mem.") || k.StartsWith("disk.") ? 5e9 : 2000) + 1;
+            var d = Points.Derive(m);
+            var p = Points.PartsOf(d);
             Assert.Equal((p.Cpu ?? 0) + (p.Memory ?? 0) + (p.Disk ?? 0) + (p.Gpu ?? 0), p.Total, 6);
-            if (m.ContainsKey("mem.ram.read") && m.ContainsKey("mem.ram.latency"))
-            {
-                var faster = new Dictionary<string, double>(m) { ["mem.ram.read"] = m["mem.ram.read"] * 1.2 };
-                Assert.True(FullRun.Parts(faster).Memory > p.Memory, "память быстрее - балл больше");
-                var slower = new Dictionary<string, double>(m) { ["mem.ram.latency"] = m["mem.ram.latency"] * 1.5 };
-                Assert.True(FullRun.Parts(slower).Memory < p.Memory, "задержка больше - балл меньше");
-            }
+            if (p.Any) Assert.Equal(p.Total, d["pts.total"], 6);
+            // вдвое быстрее любой тест (кроме задержки) - баллов больше; задержка больше - меньше
+            var k2 = keys[r.Next(keys.Length)];
+            if (!m.ContainsKey(k2)) continue;
+            var faster = new Dictionary<string, double>(m) { [k2] = m[k2] * (k2.EndsWith("latency") ? 0.5 : 2) };
+            Assert.True(Points.PartsOf(Points.Derive(faster)).Total > p.Total, k2);
         }
-        var empty = FullRun.Parts(new Dictionary<string, double> { ["gpu.score"] = double.NaN, ["score.single"] = -5 });
+        var empty = Points.PartsOf(Points.Derive(new Dictionary<string, double> { ["gpu.fp32"] = double.NaN, ["score.int.1"] = -5 }));
         Assert.Null(empty.Cpu);
         Assert.Null(empty.Gpu);
-        Assert.Equal(0, empty.Total);
-        Assert.Equal(1000, FullRun.Ratio(FullRun.RamReadRef, FullRun.RamReadRef)!.Value, 9);
+        Assert.False(empty.Any);
+        // баллы теста счёта от относительного: эталон скорости (1000) × вес; целые: 460 млн оп/с × 10 = 4600
+        Assert.Equal(4600, Points.CpuTest("int", 1000)!.Value, 6);
+        Assert.Null(Points.CpuTest("нет", 1000));
     }
 
     // Закон отчёта «Мой ПК» распространён на отчёт тестов (задание, этап 9).
@@ -45,9 +49,11 @@ public class Stage9Laws
     public void Отчёт_тестов_без_серийников_MAC_UUID_и_имён()
     {
         var secrets = Synthetic.Secrets.Concat(Privacy.LocalSecrets()).ToList();
-        var rows = new List<(string, string)> { ("Serial", Synthetic.Serial), ("MAC", Synthetic.Mac), ("UUID", Synthetic.Uuid), ("ПК", Synthetic.PcName), ("x", "<script>alert(1)</script>") };
+        var rows = new[] { ("Serial", Synthetic.Serial), ("MAC", Synthetic.Mac), ("UUID", Synthetic.Uuid), ("ПК", Synthetic.PcName), ("x", "<script>alert(1)</script>") }
+            .Select(x => (IReadOnlyList<TableCell>)new[] { new TableCell(x.Item1), new TableCell(x.Item2, "1") }).ToList();
+        var table = new ResultTable(new[] { "Что", "Значение" }, rows, "Прошлый прогон: 01.01.2026 10:00", false);
         var data = new BenchReportData("1.0.0", new DateTime(2026, 10, 30, 14, 5, 0), "AMD Ryzen 7 5700X " + Synthetic.Serial, "RTX <b>5060</b>", "32 ГБ",
-            new PartScores(1500, 900, null, 1000), new[] { ("Результаты", (IReadOnlyList<(string, string)>)rows) },
+            new PointParts(1500, 900, null, 1000), new[] { ("Результаты", table) },
             new[] { ("Частота", (IReadOnlyList<SensorPoint>)Enumerable.Range(0, 50).Select(i => new SensorPoint(i, 4000 - i)).ToList(), "МГц") });
         foreach (var lang in new[] { Lang.Ru, Lang.En })
         {
@@ -83,6 +89,8 @@ public class Stage9Laws
         v.Gpu.SceneSeconds = 0.01;
         v.Gpu.ComputeSeconds = 0.01;
         v.Gpu.StressLoad = 2;
+        v.FullRun.RaySeconds = 0.02;
+        v.Ray.CpuWidth = 32; v.Ray.CpuHeight = 18; v.Ray.GpuWidth = 32; v.Ray.GpuHeight = 18;
         return ui;
     }
 
@@ -104,8 +112,10 @@ public class Stage9Laws
                 Assert.NotNull(p.Memory);
                 Assert.NotNull(p.Disk);
                 Assert.NotNull(p.Gpu);
-                Assert.Equal(4, full.PartRows.Count);
-                Assert.Equal("full", ui.Vm.BenchHistory.Records[^1].TestId);
+                Assert.True(full.HasCard);
+                Assert.Equal(4, full.Card!.Bars.Count);
+                Assert.Equal(1, full.Card.Bars.Sum(b => b.Fraction), 6); // полоски - доли общего балла
+                Assert.Equal(ScoreCard.FullId, ui.Vm.BenchHistory.Records[^1].TestId);
                 Assert.True(full.HasReport);
                 var dir = Path.Combine(Path.GetTempPath(), "PcInfo-report-" + Guid.NewGuid().ToString("N")[..8]);
                 Directory.CreateDirectory(dir);

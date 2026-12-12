@@ -38,6 +38,8 @@ public partial class MainWindow : Window
         FxBack.AddHole(PageHeader);
         Relabel();
         Loc.Instance.Changed += Relabel;
+        var self = new WeakReference<Window>(this);
+        vm.Gpu.SceneHostFactory = full => Views.TestsView.OpenScene(self.TryGetTarget(out var w) ? w : null, full);
         // Подписка слабая: окна проверок не показываются и не всегда получают Closed - статическое событие не должно их держать.
         var weak = new WeakReference<MainWindow>(this);
         Action? onTheme = null;

@@ -76,11 +76,35 @@ public sealed class BenchHistory
     public BenchRecord? Last(string testId, BenchRecord? except = null) =>
         _records.LastOrDefault(r => r.TestId == testId && !ReferenceEquals(r, except));
 
+    private readonly HashSet<BenchRecord> _session = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Прогон добавлен (таблицы карточек перестраиваются сами).</summary>
+    public event Action<BenchRecord>? Added;
+
+    /// <summary>Запись сделана в этом сеансе программы (а не прочитана из файла).</summary>
+    public bool IsSession(BenchRecord r) => _session.Contains(r);
+
+    /// <summary>
+    /// Для таблицы теста: этот прогон (последний за сеанс, иначе null) и прошлый (перед ним; нет этого - последний из файла).
+    /// Тест - точное имя или его разновидность через точку («cpu.stress» берёт и «cpu.stress.int»).
+    /// </summary>
+    public (BenchRecord? Current, BenchRecord? Previous) CurrentAndPrevious(string testId)
+    {
+        bool Match(BenchRecord r) => r.TestId == testId || r.TestId.StartsWith(testId + ".", StringComparison.Ordinal);
+        var all = _records.Where(Match).ToList();
+        if (all.Count == 0) return (null, null);
+        var last = all[^1];
+        if (!_session.Contains(last)) return (null, last);
+        return (last, all.Count > 1 ? all[^2] : null);
+    }
+
     public void Add(BenchRecord r)
     {
         _records.Add(r);
+        _session.Add(r);
         if (_records.Count > MaxRecords) _records.RemoveRange(0, _records.Count - MaxRecords);
         Save();
+        Added?.Invoke(r);
     }
 
     public void Clear()

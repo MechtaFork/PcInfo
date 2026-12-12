@@ -153,7 +153,7 @@ public class Stage10GateLaws
             Assert.Equal(new[] { "all", "cpu", "gpu", "mem", "disk", "lat" }, TestsViewModel.TabKeys);
             Assert.All(TestsViewModel.SectionTab.Values, t => Assert.Contains(t, TestsViewModel.TabKeys));
             Assert.All(TestsViewModel.TabKeys, t => Assert.Contains(t, TestsViewModel.SectionTab.Values));
-            var ui = new UiHarness();
+            var ui = new UiHarness(demoResults: true); // таблицы и карточка балла заполнены - их читаемость тоже
             var problems = new List<string>();
             try
             {

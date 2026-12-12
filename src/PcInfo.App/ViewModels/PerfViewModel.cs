@@ -87,11 +87,15 @@ public sealed partial class PerfViewModel : ObservableObject
     [RelayCommand]
     public void Cancel() => _cts?.Cancel();
 
-    private async Task<T?> RunAsync<T>(Func<IProgress<BenchProgress>, CancellationToken, T> work, Action<string> status) where T : class
+    /// <summary>Какая карточка сейчас идёт: score, cache, stab, lat (ход теста виден только в ней).</summary>
+    [ObservableProperty] private string _runningPart = "";
+
+    private async Task<T?> RunAsync<T>(Func<IProgress<BenchProgress>, CancellationToken, T> work, Action<string> status, string part) where T : class
     {
         if (IsRunning || !(Gate?.CanStart(GateName) ?? true)) return null;
         _cts = new CancellationTokenSource();
         IsRunning = true;
+        RunningPart = part;
         status("");
         var lang = Loc.Instance.Lang;
         var progress = new Progress<BenchProgress>(p =>
@@ -111,6 +115,7 @@ public sealed partial class PerfViewModel : ObservableObject
         finally
         {
             IsRunning = false;
+            RunningPart = "";
             StageText = "";
             Progress = 0;
         }
@@ -122,7 +127,7 @@ public sealed partial class PerfViewModel : ObservableObject
     {
         var threads = Math.Max(1, Threads);
         var seconds = ScoreSeconds;
-        var r = await RunAsync((p, ct) => CpuScore.Run(CpuScore.Tests, threads, seconds, new StopwatchClock(), p, ct), s => ScoreStatus = s);
+        var r = await RunAsync((p, ct) => CpuScore.Run(CpuScore.Tests, threads, seconds, new StopwatchClock(), p, ct), s => ScoreStatus = s, "score");
         if (r is null) return;
         LastScores = r;
         var metrics = new Dictionary<string, double>
@@ -160,7 +165,7 @@ public sealed partial class PerfViewModel : ObservableObject
         var plan = CacheBench.Plan(null, cpu?.L2CacheKb * 1024, cpu?.L3CacheKb * 1024, free, RamBytes);
         var seconds = CacheSeconds;
         var steps = seconds < 0.05 ? 20_000 : 2_000_000;
-        var r = await RunAsync((p, ct) => CacheBench.Run(plan, seconds, new StopwatchClock(), p, ct, steps), s => CacheStatus = s);
+        var r = await RunAsync((p, ct) => CacheBench.Run(plan, seconds, new StopwatchClock(), p, ct, steps), s => CacheStatus = s, "cache");
         if (r is null) return;
         LastCache = r;
         var metrics = new Dictionary<string, double>();
@@ -198,7 +203,7 @@ public sealed partial class PerfViewModel : ObservableObject
             return;
         }
         var passes = StabilityPasses;
-        var r = await RunAsync((p, ct) => MemStability.Run(bytes, passes, p, ct), s => StabilityStatus = s);
+        var r = await RunAsync((p, ct) => MemStability.Run(bytes, passes, p, ct), s => StabilityStatus = s, "stab");
         if (r is null) return;
         LastStability = r;
         StabilityFailed = r.Errors > 0;
@@ -219,19 +224,50 @@ public sealed partial class PerfViewModel : ObservableObject
     {
         var sleeps = LatencySleeps;
         var spin = LatencySpinSeconds;
+        var admin = false;
+        try { admin = _services.IsAdmin(); } catch { admin = false; }
+        DpcResult? dpc = null;
+        DpcUnavailable? dpcWhy = _services.Dpc is null ? DpcUnavailable.Failed : admin ? null : DpcUnavailable.NotAdmin;
         var r = await RunAsync((p, ct) =>
         {
             p.Report(new BenchProgress("Lat.Run", 0));
-            return TimerLatency.Run(sleeps, spin, ct);
-        }, s => LatencyStatus = s);
+            // DPC драйверов - журнал ядра (ETW) параллельно с замером таймера, только от администратора
+            Task<DpcResult>? etw = dpcWhy is null ? Task.Run(() => _services.Dpc!.Measure(Math.Max(spin, 0.5) + sleeps * 0.0015, ct), ct) : null;
+            var lat = TimerLatency.Run(sleeps, spin, ct);
+            if (etw is not null)
+                try { dpc = etw.GetAwaiter().GetResult(); }
+                catch (DpcUnavailableException e) { dpcWhy = e.Reason; }
+                catch (Exception) when (!ct.IsCancellationRequested) { dpcWhy = DpcUnavailable.Failed; }
+            return lat;
+        }, s => LatencyStatus = s, "lat");
         if (r is null) return;
         LastLatency = r;
-        var rec = Save("timer.latency", new Dictionary<string, double>
+        LastDpc = dpc;
+        DpcText = DpcLine(dpc, dpcWhy, Loc.Instance.Lang);
+        var metrics = new Dictionary<string, double>
         {
-            ["timer.jitter.ms"] = r.SleepMeanMs, ["timer.jitter.p99.ms"] = r.SleepP99Ms, ["thread.missed"] = r.Gaps,
-        }, null);
+            ["timer.jitter.ms"] = r.SleepMeanMs, ["timer.jitter.p99.ms"] = r.SleepP99Ms, ["timer.jitter.max.ms"] = r.SleepMaxMs,
+            ["thread.missed"] = r.Gaps, ["thread.gap.max.ms"] = r.GapMaxUs / 1000,
+        };
+        if (dpc is not null) foreach (var (k, v) in DpcStats.Metrics(dpc)) metrics[k] = v;
+        var rec = Save("timer.latency", metrics, null);
         LatencyRows = LatencyRowsOf(r, _services.IsAdmin(), Loc.Instance.Lang);
         LatencyStatus = Compare(rec, "timer.jitter.p99.ms");
+    }
+
+    /// <summary>DPC по драйверам (замер этого прогона).</summary>
+    public DpcResult? LastDpc { get; private set; }
+
+    /// <summary>Строка под таблицей задержек: драйверы с самыми долгими DPC или почему DPC не видно.</summary>
+    [ObservableProperty] private string _dpcText = "";
+
+    public static string DpcLine(DpcResult? r, DpcUnavailable? why, Lang lang)
+    {
+        if (r is null)
+            return Strings.T(why switch { DpcUnavailable.NotAdmin => "Lat.DpcAdmin", DpcUnavailable.KernelLoggerBusy => "Lat.DpcBusy", _ => "Lat.DpcFailed" }, lang);
+        if (r.Drivers.Count == 0) return Strings.T("Lat.DpcNone", lang);
+        var top = string.Join("; ", r.Drivers.Take(5).Select(d => Strings.F("Lat.DpcDriver", lang, d.Driver, Units.Number(d.MaxUs, 0, lang), Units.Number(d.MeanUs, 1, lang), d.Count)));
+        return Strings.F("Lat.DpcTop", lang, top);
     }
 
     public static IReadOnlyList<InfoRow> LatencyRowsOf(LatencyResult r, bool admin, Lang lang)

@@ -11,8 +11,10 @@ namespace PcInfo.App.ViewModels;
 /// Датчики идут всегда - это не тест. Полный и быстрый прогоны запускают тесты сами: на время своего шага они
 /// разрешают ровно один тест (<see cref="Delegate"/>), остальные по-прежнему закрыты.
 /// </summary>
-public sealed partial class TestGate : ObservableObject
+public sealed partial class TestGate : ObservableObject, IDisposable
 {
+    private bool _langHooked;
+
     private readonly List<(string Name, string TitleKey, Func<bool> Running)> _tests = new();
 
     /// <summary>Какой тест сейчас запускает полный прогон (ему можно, пока идёт прогон).</summary>
@@ -30,8 +32,16 @@ public sealed partial class TestGate : ObservableObject
     {
         _tests.Add((name, titleKey, running));
         vm.PropertyChanged += (_, e) => { if (e.PropertyName is "IsRunning" or "IsStressing") Refresh(); };
-        Loc.Instance.Changed += Refresh;
+        // Один раз на замок и снять в Dispose: подписка на каждый Register без отписки держала всё окно в памяти
+        // (закон «20 окон подряд»: +4 МБ на окно).
+        if (!_langHooked) { Loc.Instance.Changed += Refresh; _langHooked = true; }
         Refresh();
+    }
+
+    public void Dispose()
+    {
+        if (_langHooked) Loc.Instance.Changed -= Refresh;
+        _langHooked = false;
     }
 
     public IReadOnlyList<string> RunningNames => _tests.Where(t => t.Running()).Select(t => t.Name).ToList();

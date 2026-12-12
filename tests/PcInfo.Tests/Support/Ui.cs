@@ -31,10 +31,12 @@ internal sealed class UiHarness
 
     public static AppServices Services(HardwareSources hw, DemoSensorSource? sensors = null) =>
         new(() => hw, () => sensors ?? new DemoSensorSource(5), new DemoPortSource(), new DemoPortSource(), new DemoUsbSource(),
-            new FakeBenchFileSystem(), () => false, "PcInfo.exe") { LiveSensors = false, Stats = () => new DemoSystemStats(), Gpu = new FakeGpuBench() };
+            new FakeBenchFileSystem(), () => false, "PcInfo.exe") { LiveSensors = false, Stats = () => new DemoSystemStats(), Gpu = new FakeGpuBench(), Video = new FakeVideoBench() };
 
     /// <summary>Собрать окно и наполнить все страницы (вызывать на WPF-потоке).</summary>
-    public UiHarness(HardwareSources? hw = null, AppSettings? settings = null, Func<DateTime>? wallClock = null)
+    static UiHarness() => PcInfo.App.Views.TestsView.OffscreenScenes = true; // окна сцен - за краем экрана
+
+    public UiHarness(HardwareSources? hw = null, AppSettings? settings = null, Func<DateTime>? wallClock = null, bool demoResults = false)
     {
         hw ??= Fixtures.Sources("pc-home.json");
         var services = Services(hw) with { WallClock = wallClock ?? (() => new DateTime(2026, 10, 25, 14, 5, 0)) };
@@ -68,6 +70,13 @@ internal sealed class UiHarness
         }, lang);
         Vm.Perf.StabilityRows = PerfViewModel.StabilityRowsOf(new StabilityResult(4L << 30, 2, 0, 38, false), lang);
         Vm.Perf.LatencyRows = PerfViewModel.LatencyRowsOf(new LatencyResult(0.42, 1.31, 2.05, 3, 412, 8), false, lang);
+        if (demoResults)
+        {
+            // прошлый (из «файла») и этот прогон каждого теста - таблицы и карточка общего балла заполнены
+            var recs = DemoBench.Records(new DateTime(2026, 12, 12, 14, 5, 0));
+            foreach (var r in recs) Vm.BenchHistory.Add(r);
+            Vm.FullRun.RefreshCard();
+        }
         Vm.RebuildReport();
     }
 

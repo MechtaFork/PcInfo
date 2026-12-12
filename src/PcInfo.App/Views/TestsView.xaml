@@ -44,27 +44,23 @@
                 </StackPanel>
             </Border>
 
-            <!-- Этап 9: полный прогон -->
+            <!-- Этап 10: карточка общего балла - большое число, части полосками, сравнение с прошлым; быстрый и полный прогон -->
             <Border x:Name="FullCard" Style="{StaticResource Card}" DataContext="{Binding FullRun}">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Full.Title], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Card.Title], Source={x:Static s:Loc.Instance}}"/>
                     <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [Full.Note], Source={x:Static s:Loc.Instance}}"/>
+                    <v:FullRunCard Margin="0,0,0,8"/>
                     <WrapPanel>
-                        <Button Style="{StaticResource AccentButton}" Margin="0,0,8,8" Command="{Binding RunCommand}"
-                                IsEnabled="{Binding CanStart}"
-                                Content="{Binding [Full.Run], Source={x:Static s:Loc.Instance}}"/>
-                        <Button x:Name="QuickRunButton" Style="{StaticResource PillButton}" Margin="0,0,8,8" Command="{Binding RunQuickCommand}"
-                                IsEnabled="{Binding CanStart}"
-                                Content="{Binding [Full.Quick], Source={x:Static s:Loc.Instance}}"/>
+                        <Button x:Name="QuickRunButton" Style="{StaticResource AccentButton}" Margin="0,0,8,8" Command="{Binding RunQuickCommand}"
+                                IsEnabled="{Binding CanStart}" Content="{Binding [Full.Quick], Source={x:Static s:Loc.Instance}}"/>
+                        <Button Style="{StaticResource PillButton}" Margin="0,0,8,8" Command="{Binding RunCommand}"
+                                IsEnabled="{Binding CanStart}" Content="{Binding [Full.Run], Source={x:Static s:Loc.Instance}}"/>
                         <Button Style="{StaticResource PillButton}" Margin="0,0,8,8" Command="{Binding CancelCommand}"
-                                Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
-                                Content="{Binding [Tests.Cancel], Source={x:Static s:Loc.Instance}}"/>
+                                Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" Content="{Binding [Tests.Cancel], Source={x:Static s:Loc.Instance}}"/>
                         <Button Style="{StaticResource PillButton}" Margin="0,0,8,8" Click="OnSaveHtml"
-                                Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"
-                                Content="{Binding [Full.SaveHtml], Source={x:Static s:Loc.Instance}}"/>
+                                Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}" Content="{Binding [Full.SaveHtml], Source={x:Static s:Loc.Instance}}"/>
                         <Button Style="{StaticResource PillButton}" Margin="0,0,8,8" Click="OnSavePng"
-                                Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"
-                                Content="{Binding [Full.SavePng], Source={x:Static s:Loc.Instance}}"/>
+                                Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}" Content="{Binding [Full.SavePng], Source={x:Static s:Loc.Instance}}"/>
                     </WrapPanel>
                     <StackPanel Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}">
                         <TextBlock Style="{StaticResource Value}" Text="{Binding StageText}"/>
@@ -72,7 +68,6 @@
                     </StackPanel>
                     <TextBlock Style="{StaticResource Value}" Margin="0,6,0,0" Text="{Binding Status}"
                                Visibility="{Binding Status, Converter={StaticResource NullToCollapsed}}"/>
-                    <v:FullRunCard Margin="0,6,0,0"/>
                 </StackPanel>
             </Border>
 
@@ -140,22 +135,25 @@
                                          Stroke="{DynamicResource Accent}" GridBrush="{DynamicResource GlassBorder}" LabelBrush="{DynamicResource TextDim}"/>
                         </StackPanel>
                     </UniformGrid>
-                    <ContentControl Margin="0,6,0,0" Content="{Binding ResultRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
+                    <TextBlock Style="{StaticResource Value}" Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding ThrottleText}"
+                               Visibility="{Binding ThrottleText, Converter={StaticResource NullToCollapsed}}"/>
+                    <TextBlock Style="{StaticResource Label}" Margin="0,4,0,0" TextWrapping="Wrap" Text="{Binding TempStartText}"
+                               Visibility="{Binding TempStartText, Converter={StaticResource NullToCollapsed}}"/>
+                    <c:ResultTableView Table="{Binding DataContext.Tables.Stress.Table, ElementName=Root}"/>
                     <TextBlock Style="{StaticResource NoteText}" Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding CompareText}"
                                Visibility="{Binding CompareText, Converter={StaticResource NullToCollapsed}}"/>
                 </StackPanel>
             </Border>
 
-            <!-- Этап 7: счёт, кэш и память, стабильность, задержки -->
-            <Border x:Name="PerfCard" Style="{StaticResource Card}" DataContext="{Binding Perf}">
+            <!-- Этапы 7 и 10: счёт процессора, кэш и память, стабильность, задержки - одинаковые карточки с таблицами -->
+            <Border x:Name="ScoreCard" Style="{StaticResource Card}" DataContext="{Binding Perf}">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Perf.Title], Source={x:Static s:Loc.Instance}}"/>
-                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,4" Text="{Binding [Perf.Note], Source={x:Static s:Loc.Instance}}"/>
-                    <Grid Margin="0,6,0,0" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Score.Title], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [Score.Note], Source={x:Static s:Loc.Instance}}"/>
+                    <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,4,0,0" Command="{Binding RunScoreCommand}"
+                            IsEnabled="{Binding CanStart}" Content="{Binding [Score.Run], Source={x:Static s:Loc.Instance}}"/>
+                    <Grid Margin="0,8,0,0" Visibility="{Binding RunningPart, Converter={StaticResource EqualsToVis}, ConverterParameter=score}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Style="{StaticResource Value}" Text="{Binding StageText}"/>
                             <ProgressBar Margin="0,6,10,0" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}"/>
@@ -163,108 +161,186 @@
                         <Button Grid.Column="1" Style="{StaticResource PillButton}" VerticalAlignment="Top" Command="{Binding CancelCommand}"
                                 Content="{Binding [Tests.Cancel], Source={x:Static s:Loc.Instance}}"/>
                     </Grid>
-                    <StackPanel x:Name="ScoreSection">
-                        <TextBlock Style="{StaticResource GroupTitle}" Margin="0,14,0,0" Text="{Binding [Score.Title], Source={x:Static s:Loc.Instance}}"/>
-                        <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding RunScoreCommand}"
-                                IsEnabled="{Binding CanStart}"
-                                Content="{Binding [Score.Run], Source={x:Static s:Loc.Instance}}"/>
-                        <TextBlock Style="{StaticResource Value}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding ScoreStatus}"
-                                   Visibility="{Binding ScoreStatus, Converter={StaticResource NullToCollapsed}}"/>
-                        <ContentControl Margin="0,4,0,0" Content="{Binding ScoreRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
-                    </StackPanel>
-                    <StackPanel x:Name="CacheSection">
-                        <TextBlock Style="{StaticResource GroupTitle}" Margin="0,14,0,0" Text="{Binding [Cache.Title], Source={x:Static s:Loc.Instance}}"/>
-                        <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding RunCacheCommand}"
-                                IsEnabled="{Binding CanStart}"
-                                Content="{Binding [Cache.Run], Source={x:Static s:Loc.Instance}}"/>
-                        <TextBlock Style="{StaticResource Value}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding CacheStatus}"
-                                   Visibility="{Binding CacheStatus, Converter={StaticResource NullToCollapsed}}"/>
-                        <ContentControl Margin="0,4,0,0" Content="{Binding CacheRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
-                    </StackPanel>
-                    <StackPanel x:Name="StabSection">
-                        <TextBlock Style="{StaticResource GroupTitle}" Margin="0,14,0,0" Text="{Binding [Stab.Title], Source={x:Static s:Loc.Instance}}"/>
-                        <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [Stab.Note], Source={x:Static s:Loc.Instance}}"/>
-                        <TextBlock Style="{StaticResource Label}" Text="{Binding [Stab.Size], Source={x:Static s:Loc.Instance}}" Margin="0,0,0,4"/>
-                        <ItemsControl ItemsSource="{Binding StabilityOptions}" Focusable="False" IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}">
-                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <RadioButton Style="{StaticResource Chip}" GroupName="stab" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=OneWay}"
-                                                 Command="{Binding DataContext.SelectStabilityCommand, ElementName=PerfCard}" CommandParameter="{Binding}"/>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding RunStabilityCommand}"
-                                IsEnabled="{Binding CanStart}"
-                                Content="{Binding [Stab.Run], Source={x:Static s:Loc.Instance}}"/>
-                        <TextBlock Style="{StaticResource Value}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding StabilityStatus}"
-                                   Visibility="{Binding StabilityStatus, Converter={StaticResource NullToCollapsed}}"/>
-                        <ContentControl Margin="0,4,0,0" Content="{Binding StabilityRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
-                    </StackPanel>
-                    <StackPanel x:Name="LatSection">
-                        <TextBlock Style="{StaticResource GroupTitle}" Margin="0,14,0,0" Text="{Binding [Lat.Title], Source={x:Static s:Loc.Instance}}"/>
-                        <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [Lat.Note], Source={x:Static s:Loc.Instance}}"/>
-                        <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding RunLatencyCommand}"
-                                IsEnabled="{Binding CanStart}"
-                                Content="{Binding [Lat.Run], Source={x:Static s:Loc.Instance}}"/>
-                        <TextBlock Style="{StaticResource Value}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding LatencyStatus}"
-                                   Visibility="{Binding LatencyStatus, Converter={StaticResource NullToCollapsed}}"/>
-                        <ContentControl Margin="0,4,0,0" Content="{Binding LatencyRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
-                    </StackPanel>
+                    <TextBlock Style="{StaticResource Value}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding ScoreStatus}"
+                               Visibility="{Binding ScoreStatus, Converter={StaticResource NullToCollapsed}}"/>
+                    <c:ResultTableView Table="{Binding DataContext.Tables.CpuScore.Table, ElementName=Root}"/>
                 </StackPanel>
             </Border>
 
-            <!-- Этап 8: видеокарта DirectX 11 -->
-            <Border x:Name="GpuCard" Style="{StaticResource Card}" DataContext="{Binding Gpu}">
+            <Border x:Name="CacheCard" Style="{StaticResource Card}" DataContext="{Binding Perf}">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Gpu.Title], Source={x:Static s:Loc.Instance}}"/>
-                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [Gpu.Note], Source={x:Static s:Loc.Instance}}"/>
-                    <StackPanel Visibility="{Binding HasGpu, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Style="{StaticResource Label}" Text="{Binding [Gpu.Adapter], Source={x:Static s:Loc.Instance}}" Margin="0,0,0,4"/>
-                    <ItemsControl ItemsSource="{Binding Adapters}" Focusable="False" IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}">
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Cache.Title], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [Cache.Note], Source={x:Static s:Loc.Instance}}"/>
+                    <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,4,0,0" Command="{Binding RunCacheCommand}"
+                            IsEnabled="{Binding CanStart}" Content="{Binding [Cache.Run], Source={x:Static s:Loc.Instance}}"/>
+                    <Grid Margin="0,8,0,0" Visibility="{Binding RunningPart, Converter={StaticResource EqualsToVis}, ConverterParameter=cache}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Value}" Text="{Binding StageText}"/>
+                            <ProgressBar Margin="0,6,10,0" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Style="{StaticResource PillButton}" VerticalAlignment="Top" Command="{Binding CancelCommand}"
+                                Content="{Binding [Tests.Cancel], Source={x:Static s:Loc.Instance}}"/>
+                    </Grid>
+                    <TextBlock Style="{StaticResource Value}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding CacheStatus}"
+                               Visibility="{Binding CacheStatus, Converter={StaticResource NullToCollapsed}}"/>
+                    <c:ResultTableView Table="{Binding DataContext.Tables.Cache.Table, ElementName=Root}"/>
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="StabCard" Style="{StaticResource Card}" DataContext="{Binding Perf}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Stab.Title], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [Stab.Note], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource Label}" Text="{Binding [Stab.Size], Source={x:Static s:Loc.Instance}}" Margin="0,0,0,4"/>
+                    <ItemsControl ItemsSource="{Binding StabilityOptions}" Focusable="False" IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <RadioButton Style="{StaticResource Chip}" GroupName="gpuadapter" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=OneWay}"
-                                             Command="{Binding DataContext.SelectAdapterCommand, ElementName=GpuCard}" CommandParameter="{Binding}"/>
+                                <RadioButton Style="{StaticResource Chip}" GroupName="stab" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=OneWay}"
+                                             Command="{Binding DataContext.SelectStabilityCommand, ElementName=StabCard}" CommandParameter="{Binding}"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                        <WrapPanel Margin="0,6,0,0">
-                            <Button Style="{StaticResource AccentButton}" Margin="0,0,8,8" Command="{Binding Run3DCommand}"
-                                    IsEnabled="{Binding CanStart}"
-                                    Content="{Binding [Gpu.Run3D], Source={x:Static s:Loc.Instance}}"/>
-                            <Button Style="{StaticResource AccentButton}" Margin="0,0,8,8" Command="{Binding RunComputeCommand}"
-                                    IsEnabled="{Binding CanStart}"
-                                    Content="{Binding [Gpu.RunCompute], Source={x:Static s:Loc.Instance}}"/>
-                        </WrapPanel>
-                        <TextBlock Style="{StaticResource Label}" Text="{Binding [Stress.Time], Source={x:Static s:Loc.Instance}}" Margin="0,4,0,4"/>
+                    <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,4,0,0" Command="{Binding RunStabilityCommand}"
+                            IsEnabled="{Binding CanStart}" Content="{Binding [Stab.Run], Source={x:Static s:Loc.Instance}}"/>
+                    <Grid Margin="0,8,0,0" Visibility="{Binding RunningPart, Converter={StaticResource EqualsToVis}, ConverterParameter=stab}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Value}" Text="{Binding StageText}"/>
+                            <ProgressBar Margin="0,6,10,0" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Style="{StaticResource PillButton}" VerticalAlignment="Top" Command="{Binding CancelCommand}"
+                                Content="{Binding [Tests.Cancel], Source={x:Static s:Loc.Instance}}"/>
+                    </Grid>
+                    <TextBlock Style="{StaticResource Value}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding StabilityStatus}"
+                               Visibility="{Binding StabilityStatus, Converter={StaticResource NullToCollapsed}}"/>
+                    <c:ResultTableView Table="{Binding DataContext.Tables.Stability.Table, ElementName=Root}"/>
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="LatCard" Style="{StaticResource Card}" DataContext="{Binding Perf}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Lat.Title], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [Lat.Note], Source={x:Static s:Loc.Instance}}"/>
+                    <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,4,0,0" Command="{Binding RunLatencyCommand}"
+                            IsEnabled="{Binding CanStart}" Content="{Binding [Lat.Run], Source={x:Static s:Loc.Instance}}"/>
+                    <Grid Margin="0,8,0,0" Visibility="{Binding RunningPart, Converter={StaticResource EqualsToVis}, ConverterParameter=lat}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Value}" Text="{Binding StageText}"/>
+                            <ProgressBar Margin="0,6,10,0" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Style="{StaticResource PillButton}" VerticalAlignment="Top" Command="{Binding CancelCommand}"
+                                Content="{Binding [Tests.Cancel], Source={x:Static s:Loc.Instance}}"/>
+                    </Grid>
+                    <TextBlock Style="{StaticResource Value}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding LatencyStatus}"
+                               Visibility="{Binding LatencyStatus, Converter={StaticResource NullToCollapsed}}"/>
+                    <c:ResultTableView Table="{Binding DataContext.Tables.Latency.Table, ElementName=Root}"/>
+                    <TextBlock Style="{StaticResource Label}" Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding DpcText}"
+                               Visibility="{Binding DpcText, Converter={StaticResource NullToCollapsed}}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Этапы 8 и 10: видеокарта - сцены реального времени (видно в окне), трассировка лучей, вычисления, стресс -->
+            <Border x:Name="Gpu3DCard" Style="{StaticResource Card}" DataContext="{Binding Gpu}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Gpu3D.Title], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [Gpu3D.Note], Source={x:Static s:Loc.Instance}}"/>
+                    <StackPanel Visibility="{Binding HasGpu, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Style="{StaticResource Label}" Text="{Binding [Gpu.Adapter], Source={x:Static s:Loc.Instance}}" Margin="0,0,0,4"/>
+                        <ItemsControl ItemsSource="{Binding Adapters}" Focusable="False" IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <RadioButton Style="{StaticResource Chip}" GroupName="gpuadapter" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=OneWay}"
+                                                 Command="{Binding DataContext.SelectAdapterCommand, ElementName=Gpu3DCard}" CommandParameter="{Binding}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                    <WrapPanel Margin="0,6,0,0" IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}">
+                        <ToggleButton x:Name="ShowSceneBox" Style="{StaticResource ToggleChip}" IsChecked="{Binding ShowScene}" Content="{Binding [Gpu.ShowScene], Source={x:Static s:Loc.Instance}}"/>
+                        <ToggleButton Style="{StaticResource ToggleChip}" IsChecked="{Binding FullScreen}" IsEnabled="{Binding ShowScene}" Content="{Binding [Gpu.FullScreen], Source={x:Static s:Loc.Instance}}"/>
+                    </WrapPanel>
+                    <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,4,0,0" Command="{Binding Run3DCommand}"
+                            IsEnabled="{Binding CanStart}" Content="{Binding [Gpu.Run3D], Source={x:Static s:Loc.Instance}}"/>
+                    <Grid Margin="0,8,0,0" Visibility="{Binding RunningPart, Converter={StaticResource EqualsToVis}, ConverterParameter=3d}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Value}" Text="{Binding StageText}" VerticalAlignment="Center"/>
+                        <Button Grid.Column="1" Style="{StaticResource PillButton}" Command="{Binding CancelCommand}" Content="{Binding [Tests.Cancel], Source={x:Static s:Loc.Instance}}"/>
+                    </Grid>
+                    <TextBlock Style="{StaticResource Value}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding Status}"
+                               Visibility="{Binding Status, Converter={StaticResource NullToCollapsed}}"/>
+                    <c:ResultTableView Table="{Binding DataContext.Tables.GpuScenes.Table, ElementName=Root}"/>
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="RayCard" Style="{StaticResource Card}" DataContext="{Binding Ray}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Ray.Title], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [Ray.Note], Source={x:Static s:Loc.Instance}}"/>
+                    <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Command="{Binding RunCommand}"
+                            IsEnabled="{Binding CanStart}" Content="{Binding [Ray.Run], Source={x:Static s:Loc.Instance}}"/>
+                    <Grid Margin="0,8,0,0" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Value}" Text="{Binding StageText}"/>
+                            <ProgressBar Margin="0,6,10,0" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Style="{StaticResource PillButton}" VerticalAlignment="Top" Command="{Binding CancelCommand}" Content="{Binding [Tests.Cancel], Source={x:Static s:Loc.Instance}}"/>
+                    </Grid>
+                    <Image x:Name="RayImage" Source="{Binding Image}" Stretch="Uniform" MaxHeight="300" HorizontalAlignment="Left" Margin="0,8,0,0"
+                           RenderOptions.BitmapScalingMode="HighQuality" Visibility="{Binding Image, Converter={StaticResource NullToCollapsed}}"/>
+                    <TextBlock Style="{StaticResource Label}" Margin="0,4,0,0" Text="{Binding LiveText}" Visibility="{Binding LiveText, Converter={StaticResource NullToCollapsed}}"/>
+                    <TextBlock Style="{StaticResource Value}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding Status}"
+                               Visibility="{Binding Status, Converter={StaticResource NullToCollapsed}}"/>
+                    <c:ResultTableView Table="{Binding DataContext.Tables.Ray.Table, ElementName=Root}"/>
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="GpuComputeCard" Style="{StaticResource Card}" DataContext="{Binding Gpu}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [GpuCompute.Title], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [GpuCompute.Note], Source={x:Static s:Loc.Instance}}"/>
+                    <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Command="{Binding RunComputeCommand}"
+                            IsEnabled="{Binding CanStart}" Content="{Binding [Gpu.RunCompute], Source={x:Static s:Loc.Instance}}"/>
+                    <Grid Margin="0,8,0,0" Visibility="{Binding RunningPart, Converter={StaticResource EqualsToVis}, ConverterParameter=compute}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Value}" Text="{Binding StageText}" VerticalAlignment="Center"/>
+                        <Button Grid.Column="1" Style="{StaticResource PillButton}" Command="{Binding CancelCommand}" Content="{Binding [Tests.Cancel], Source={x:Static s:Loc.Instance}}"/>
+                    </Grid>
+                    <c:ResultTableView Table="{Binding DataContext.Tables.GpuCompute.Table, ElementName=Root}"/>
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="GpuStressCard" Style="{StaticResource Card}" DataContext="{Binding Gpu}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [GpuStress.Title], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,8" Text="{Binding [GpuStress.Note], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource Label}" Text="{Binding [Stress.Time], Source={x:Static s:Loc.Instance}}" Margin="0,4,0,4"/>
                     <ItemsControl ItemsSource="{Binding Durations}" Focusable="False" IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <RadioButton Style="{StaticResource Chip}" GroupName="gpustresstime" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=OneWay}"
-                                             Command="{Binding DataContext.SelectDurationCommand, ElementName=GpuCard}" CommandParameter="{Binding}"/>
+                                             Command="{Binding DataContext.SelectDurationCommand, ElementName=GpuStressCard}" CommandParameter="{Binding}"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                        <WrapPanel Margin="0,6,0,0">
-                            <Button Style="{StaticResource AccentButton}" Margin="0,0,8,8" Command="{Binding StartStressCommand}"
-                                    IsEnabled="{Binding CanStart}"
-                                    Content="{Binding [Gpu.Stress], Source={x:Static s:Loc.Instance}}">
-                                <Button.CommandParameter><sys:Boolean>False</sys:Boolean></Button.CommandParameter>
-                            </Button>
-                            <Button Style="{StaticResource AccentButton}" Margin="0,0,8,8" Command="{Binding StartStressCommand}"
-                                    IsEnabled="{Binding CanStart}"
-                                    Content="{Binding [Gpu.Combined], Source={x:Static s:Loc.Instance}}">
-                                <Button.CommandParameter><sys:Boolean>True</sys:Boolean></Button.CommandParameter>
-                            </Button>
-                            <Button Style="{StaticResource PillButton}" Margin="0,0,8,8" Command="{Binding CancelCommand}"
-                                    Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"
-                                    Content="{Binding [Stress.Stop], Source={x:Static s:Loc.Instance}}"/>
-                        </WrapPanel>
-                        <TextBlock Style="{StaticResource Label}" Text="{Binding StageText}" Visibility="{Binding StageText, Converter={StaticResource NullToCollapsed}}"/>
-                        <TextBlock Style="{StaticResource Label}" Text="{Binding LiveText}" Visibility="{Binding IsStressing, Converter={StaticResource BoolToVis}}"/>
+                    <WrapPanel Margin="0,6,0,0">
+                        <Button Style="{StaticResource AccentButton}" Margin="0,0,8,8" Command="{Binding StartStressCommand}"
+                                IsEnabled="{Binding CanStart}" Content="{Binding [Gpu.Stress], Source={x:Static s:Loc.Instance}}">
+                            <Button.CommandParameter><sys:Boolean>False</sys:Boolean></Button.CommandParameter>
+                        </Button>
+                        <Button Style="{StaticResource PillButton}" Margin="0,0,8,8" Command="{Binding StartStressCommand}"
+                                IsEnabled="{Binding CanStart}" Content="{Binding [Gpu.Combined], Source={x:Static s:Loc.Instance}}">
+                            <Button.CommandParameter><sys:Boolean>True</sys:Boolean></Button.CommandParameter>
+                        </Button>
+                        <Button Style="{StaticResource PillButton}" Margin="0,0,8,8" Command="{Binding CancelCommand}"
+                                Visibility="{Binding IsStressing, Converter={StaticResource BoolToVis}}" Content="{Binding [Stress.Stop], Source={x:Static s:Loc.Instance}}"/>
+                    </WrapPanel>
+                    <TextBlock Style="{StaticResource Label}" Text="{Binding LiveText}" Visibility="{Binding IsStressing, Converter={StaticResource BoolToVis}}"/>
                         <UniformGrid Columns="2" Margin="0,8,0,0" Visibility="{Binding HasCharts, Converter={StaticResource BoolToVis}}">
                         <StackPanel Margin="0,0,8,8">
                             <TextBlock Style="{StaticResource Label}" Text="{Binding [Gpu.Chart.Fps], Source={x:Static s:Loc.Instance}}"/>
@@ -291,14 +367,48 @@
                                          Stroke="{DynamicResource Accent}" GridBrush="{DynamicResource GlassBorder}" LabelBrush="{DynamicResource TextDim}"/>
                         </StackPanel>
                         </UniformGrid>
-                        <ContentControl Margin="0,6,0,0" Content="{Binding SceneRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
-                        <ContentControl Margin="0,6,0,0" Content="{Binding ComputeRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
-                        <ContentControl Margin="0,6,0,0" Content="{Binding StressRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
-                        <TextBlock Style="{StaticResource NoteText}" Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding CompareText}"
-                                   Visibility="{Binding CompareText, Converter={StaticResource NullToCollapsed}}"/>
-                    </StackPanel>
+                    <TextBlock Style="{StaticResource Value}" Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding ThrottleText}"
+                               Visibility="{Binding ThrottleText, Converter={StaticResource NullToCollapsed}}"/>
+                    <c:ResultTableView Table="{Binding DataContext.Tables.GpuStress.Table, ElementName=Root}"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding CompareText}"
+                               Visibility="{Binding CompareText, Converter={StaticResource NullToCollapsed}}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Этап 10: видео - воспроизведение 4K видеоблоком в 1/4/9 потоках и кодирование процессором и видеоблоком -->
+            <Border x:Name="VideoCard" Style="{StaticResource Card}" DataContext="{Binding Video}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Video.Title], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,2,0,6" Text="{Binding [Video.Note], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource Label}" Margin="0,0,0,6" TextWrapping="Wrap" Text="{Binding CapsText}"
+                               Visibility="{Binding CapsText, Converter={StaticResource NullToCollapsed}}"/>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Value}" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding SourceText}"/>
+                        <Button Grid.Column="1" Style="{StaticResource PillButton}" Margin="8,0,0,0" Click="OnChooseVideo"
+                                IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}" Content="{Binding [Video.Choose], Source={x:Static s:Loc.Instance}}"/>
+                        <Button Grid.Column="2" Style="{StaticResource PillButton}" Margin="8,0,0,0" Command="{Binding UseOwnClipCommand}"
+                                Visibility="{Binding SourcePath, Converter={StaticResource NullToCollapsed}}"
+                                IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}" Content="{Binding [Video.Own], Source={x:Static s:Loc.Instance}}"/>
+                    </Grid>
+                    <WrapPanel>
+                        <Button Style="{StaticResource AccentButton}" Margin="0,0,8,8" Command="{Binding RunDecodeCommand}"
+                                IsEnabled="{Binding CanStart}" Content="{Binding [Video.RunDecode], Source={x:Static s:Loc.Instance}}"/>
+                        <Button Style="{StaticResource PillButton}" Margin="0,0,8,8" Command="{Binding RunEncodeCommand}"
+                                IsEnabled="{Binding CanStart}" Content="{Binding [Video.RunEncode], Source={x:Static s:Loc.Instance}}"/>
+                    </WrapPanel>
+                    <Grid Margin="0,4,0,0" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Value}" Text="{Binding StageText}"/>
+                            <ProgressBar Margin="0,6,10,0" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Style="{StaticResource PillButton}" VerticalAlignment="Top" Command="{Binding CancelCommand}" Content="{Binding [Tests.Cancel], Source={x:Static s:Loc.Instance}}"/>
+                    </Grid>
                     <TextBlock Style="{StaticResource Value}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding Status}"
                                Visibility="{Binding Status, Converter={StaticResource NullToCollapsed}}"/>
+                    <c:ResultTableView Table="{Binding DataContext.Tables.VideoDecode.Table, ElementName=Root}"/>
+                    <c:ResultTableView Table="{Binding DataContext.Tables.VideoEncode.Table, ElementName=Root}"/>
                 </StackPanel>
             </Border>
 
@@ -340,7 +450,7 @@
                             Content="{Binding [Tests.Start], Source={x:Static s:Loc.Instance}}"/>
                     <TextBlock Style="{StaticResource Value}" Margin="0,10,0,0" Text="{Binding DiskStatus}"
                                Visibility="{Binding DiskStatus, Converter={StaticResource NullToCollapsed}}"/>
-                    <ContentControl Margin="0,6,0,0" Content="{Binding DiskRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
+                    <c:ResultTableView Table="{Binding DataContext.Tables.Disk.Table, ElementName=Root}"/>
                 </StackPanel>
             </Border>
 
@@ -368,7 +478,7 @@
                             Content="{Binding [Tests.Start], Source={x:Static s:Loc.Instance}}"/>
                     <TextBlock Style="{StaticResource Value}" Margin="0,10,0,0" Text="{Binding MemStatus}"
                                Visibility="{Binding MemStatus, Converter={StaticResource NullToCollapsed}}"/>
-                    <ContentControl Margin="0,6,0,0" Content="{Binding MemRows}" ContentTemplate="{StaticResource ResultRows}" Focusable="False"/>
+                    <c:ResultTableView Table="{Binding DataContext.Tables.Memory.Table, ElementName=Root}"/>
                 </StackPanel>
             </Border>
             <!-- Этап 9: история прогонов и сравнение любых двух -->

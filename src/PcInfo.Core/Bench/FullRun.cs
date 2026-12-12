@@ -6,49 +6,13 @@ using PcInfo.Core.Sensors;
 
 namespace PcInfo.Core.Bench;
 
-/// <summary>Баллы частей полного прогона (как AnTuTu): процессор, память, диск, видеокарта и общий (сумма).</summary>
-public sealed record PartScores(double? Cpu, double? Memory, double? Disk, double? Gpu)
-{
-    /// <summary>Общий балл - сумма частей, которые удалось измерить (как у AnTuTu).</summary>
-    public double Total => (Cpu ?? 0) + (Memory ?? 0) + (Disk ?? 0) + (Gpu ?? 0);
-}
-
-/// <summary>
-/// Полный прогон (этап 9): баллы частей от постоянных эталонов (1000 - этот же уровень у ПК, на котором эталон
-/// снят: Ryzen 7 5700X, DDR4-2667, NVMe PCIe 3.0, RTX 5060 Ti). Меньше - хуже, больше - лучше.
-/// </summary>
-public static class FullRun
-{
-    public const double RamReadRef = 22e9, RamLatencyRef = 80, DiskSeqRef = 3.0e9, DiskRndRef = 400e6;
-
-    public static double? Ratio(double? value, double reference, bool higherIsBetter = true) =>
-        value is { } v && double.IsFinite(v) && v > 0 ? (higherIsBetter ? v / reference : reference / v) * 1000 : null;
-
-    private static double? Geo(params double?[] v)
-    {
-        var ok = v.Where(x => x is > 0).Select(x => x!.Value).ToList();
-        return ok.Count == 0 ? null : Math.Exp(ok.Average(Math.Log));
-    }
-
-    /// <summary>Части из метрик последних прогонов (ключи - как в истории).</summary>
-    public static PartScores Parts(IReadOnlyDictionary<string, double> m)
-    {
-        double? M(string k) => m.TryGetValue(k, out var v) && double.IsFinite(v) ? v : null;
-        var cpu = Geo(M("score.single"), M("score.multi"));
-        var mem = Geo(Ratio(M("mem.ram.read"), RamReadRef), Ratio(M("mem.ram.latency"), RamLatencyRef, higherIsBetter: false));
-        var disk = Geo(Ratio(M("disk.seq.read"), DiskSeqRef), Ratio(M("disk.rnd.q32.read"), DiskRndRef));
-        var gpu = M("gpu.score") is > 0 ? M("gpu.score") : null;
-        return new PartScores(cpu, mem, disk, gpu);
-    }
-}
-
 /// <summary>Что попадает в отчёт тестов: модели, части, строки результатов, графики стресса.</summary>
 public sealed record BenchReportData(string Version, DateTime When, string? CpuModel, string? GpuModel, string? MemoryText,
-    PartScores Parts, IReadOnlyList<(string Section, IReadOnlyList<(string Label, string Value)> Rows)> Sections,
+    PointParts Parts, IReadOnlyList<(string Section, ResultTable Table)> Tables,
     IReadOnlyList<(string Title, IReadOnlyList<SensorPoint> Points, string Unit)> Charts);
 
 /// <summary>
-/// Отчёт тестов в HTML (этап 9): части и общий балл, результаты, графики стресса (SVG прямо в файле - открывается без
+/// Отчёт тестов в HTML (этапы 9-10): части и общий балл, таблицы результатов, графики стресса (SVG прямо в файле - открывается без
 /// интернета). Без серийников, MAC, UUID, имени ПК и пользователя: текст проходит ту же вычистку, что отчёт «Мой ПК»
 /// (закон). Всё, что пришло снаружи (имена моделей), экранируется.
 /// </summary>
@@ -63,7 +27,8 @@ public static class BenchReport
         sb.Append("<!doctype html><html lang=\"").Append(lang == Lang.Ru ? "ru" : "en").Append("\"><head><meta charset=\"utf-8\">");
         sb.Append("<title>").Append(E(T("Full.ReportTitle"))).Append("</title><style>");
         sb.Append("body{font-family:Segoe UI,sans-serif;margin:24px;color:#1b1b1f;background:#fafafc}h1{margin:0 0 4px}h2{margin:22px 0 8px}");
-        sb.Append("table{border-collapse:collapse}td{padding:3px 14px 3px 0;vertical-align:top}td:first-child{color:#55586a}");
+        sb.Append("table{border-collapse:collapse}td,th{padding:3px 14px 3px 0;vertical-align:top}td:first-child{color:#55586a}");
+        sb.Append("th{text-align:right;color:#55586a;font-weight:600;border-bottom:1px solid #dcdce6}th:first-child{text-align:left}td.n{text-align:right}.prev{color:#8a8d9c;font-size:12px}");
         sb.Append(".parts{display:flex;gap:12px;flex-wrap:wrap}.part{background:#fff;border:1px solid #dcdce6;border-radius:10px;padding:10px 16px;min-width:140px}");
         sb.Append(".part b{font-size:22px;display:block}.note{color:#66697a;font-size:13px}svg{background:#fff;border:1px solid #dcdce6;border-radius:8px}");
         sb.Append("</style></head><body>");
@@ -87,12 +52,25 @@ public static class BenchReport
         Part("Full.Part.Gpu", d.Parts.Gpu);
         sb.Append("</div><div class=\"note\">").Append(E(T("Full.ScoreNote"))).Append("</div>");
 
-        foreach (var (section, rows) in d.Sections)
+        foreach (var (section, table) in d.Tables)
         {
-            if (rows.Count == 0) continue;
-            sb.Append("<h2>").Append(E(section)).Append("</h2><table>");
-            foreach (var (label, value) in rows) Row(label, value);
+            if (table.Rows.Count == 0) continue;
+            sb.Append("<h2>").Append(E(section)).Append("</h2><table><tr>");
+            foreach (var h in table.Headers) sb.Append("<th>").Append(E(h)).Append("</th>");
+            sb.Append("</tr>");
+            foreach (var row in table.Rows)
+            {
+                sb.Append("<tr>");
+                for (var i = 0; i < row.Count; i++)
+                {
+                    sb.Append(i == 0 ? "<td>" : "<td class=\"n\">").Append(E(row[i].Text));
+                    if (row[i].Prev is { } p) sb.Append("<div class=\"prev\">").Append(E(p)).Append("</div>");
+                    sb.Append("</td>");
+                }
+                sb.Append("</tr>");
+            }
             sb.Append("</table>");
+            if (table.PrevCaption is { } cap) sb.Append("<div class=\"note\">").Append(E(cap)).Append("</div>");
         }
         foreach (var (title, points, unit) in d.Charts)
         {
