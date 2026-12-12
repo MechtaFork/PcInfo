@@ -49,6 +49,7 @@ public static class InfoSections
                 (T("Row.Temperature"), d.Smart?.TemperatureC is null ? null : Units.Celsius(d.Smart.TemperatureC, lang)),
                 (T("Row.Wear"), d.Smart?.WearPercent is null ? null : Units.Percent(d.Smart.WearPercent, lang)),
                 (T("Row.PowerOn"), d.Smart?.PowerOnHours is null ? null : Units.Hours(d.Smart.PowerOnHours, lang)),
+                (T("Row.Forecast"), PcInfo.Core.Report.DiskForecast.Text(d.Smart?.WearPercent, d.Smart?.PowerOnHours, lang)),
                 (T("Row.Errors"), d.Smart is null || (d.Smart.ReadErrors is null && d.Smart.WriteErrors is null) ? null
                     : $"{Num(d.Smart.ReadErrors)} / {Num(d.Smart.WriteErrors)}")),
                 // «SMART: нужен запуск от администратора» уже стоит пометкой раздела - строкой не повторяем (В2).

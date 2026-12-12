@@ -36,6 +36,32 @@ public partial class ReportView : UserControl
         }
     }
 
+    /// <summary>Картинка отчёта в пиксели RGB для PDF (П-611).</summary>
+    public static PcInfo.Core.Report.PdfWriter.Page ToPage(System.Windows.Media.Imaging.BitmapSource bmp)
+    {
+        var src = new System.Windows.Media.Imaging.FormatConvertedBitmap(bmp, System.Windows.Media.PixelFormats.Rgb24, null, 0);
+        var stride = src.PixelWidth * 3;
+        var px = new byte[stride * src.PixelHeight];
+        src.CopyPixels(px, stride, 0);
+        return new PcInfo.Core.Report.PdfWriter.Page(px, src.PixelWidth, src.PixelHeight);
+    }
+
+    private void OnSavePdf(object sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        var dlg = new Microsoft.Win32.SaveFileDialog { FileName = "my-pc.pdf", Filter = "PDF|*.pdf", DefaultExt = ".pdf" };
+        if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+        try
+        {
+            File.WriteAllBytes(dlg.FileName, PcInfo.Core.Report.PdfWriter.FromImages(new[] { ToPage(RenderPng(vm)) }));
+            vm.ShowToast(Strings.F("Report.Saved", Loc.Instance.Lang, Path.GetFileName(dlg.FileName)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            vm.ShowToast(Strings.F("Tests.Failed", Loc.Instance.Lang, ex.Message));
+        }
+    }
+
     private void OnSaveText(object sender, RoutedEventArgs e)
     {
         if (Vm is not { } vm) return;

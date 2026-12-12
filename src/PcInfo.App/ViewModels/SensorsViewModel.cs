@@ -154,6 +154,11 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
         Now = History.Now;
         try { WallNow = _services.WallClock(); }
         catch { WallNow = DateTime.Now; }
+        if (Log.Recording)
+        {
+            Log.Add(WallNow, readings);
+            LogStatus = Strings.F("Sensors.Log.Rows", Loc.Instance.Lang, Units.Grouped(Log.Rows, Loc.Instance.Lang), Log.Columns);
+        }
         if (double.IsFinite(PickT) && PickT < Now - History.Window) PickT = double.NaN; // точка ушла за край
         foreach (var a in Monitor.Check(readings))
         {
@@ -267,6 +272,20 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void TogglePause() => IsPaused = !IsPaused;
+
+    /// <summary>Журнал датчиков (П-611): запись каждого опроса до суток, выгрузка CSV.</summary>
+    public PcInfo.Core.Report.SensorLog Log { get; } = new();
+
+    [ObservableProperty] private bool _logging;
+    [ObservableProperty] private string _logStatus = "";
+
+    [RelayCommand]
+    public void ToggleLog()
+    {
+        Logging = !Logging;
+        if (Logging) Log.Clear();
+        Log.Recording = Logging;
+    }
 
     /// <summary>Пороги из полей: мусор - прежнее значение, вне 30..120 - к краю.</summary>
     [RelayCommand]

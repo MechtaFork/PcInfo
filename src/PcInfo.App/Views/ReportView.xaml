@@ -11,6 +11,8 @@
         <WrapPanel Margin="0,0,0,10">
             <Button Style="{StaticResource AccentButton}" Margin="0,0,8,6" Click="OnSavePng"
                     Content="{Binding [Report.SavePng], Source={x:Static s:Loc.Instance}}"/>
+            <Button Style="{StaticResource PillButton}" Margin="0,0,8,6" Click="OnSavePdf"
+                    Content="{Binding [Report.SavePdf], Source={x:Static s:Loc.Instance}}" ToolTip="{Binding [Report.SavePdf.Hint], Source={x:Static s:Loc.Instance}}"/>
             <Button Style="{StaticResource PillButton}" Margin="0,0,8,6" Click="OnSaveText"
                     Content="{Binding [Report.SaveText], Source={x:Static s:Loc.Instance}}"/>
             <Button Style="{StaticResource PillButton}" Margin="0,0,8,6" Click="OnCopyText"

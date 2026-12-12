@@ -326,6 +326,18 @@ MUTANTS = [
     (APP + 'Controls/PageTransition.cs', '        if (ReducedMotion())\n', '        if (false)\n', 'UiUx617Laws', 'переход при выключенной анимации'),
     (APP + 'Resources/Styles.xaml', '<Trigger Property="IsKeyboardFocused" Value="True">\n                            <Setter TargetName="Box"', '<Trigger Property="IsMouseCaptured" Value="True">\n                            <Setter TargetName="Box"', 'UiUx617Laws', 'галочка без видимого фокуса'),
     (APP + 'MainWindow.xaml', '\n                                 ToolTip="{Binding [Nav.Overview.Hint], Source={x:Static s:Loc.Instance}}"', '', 'UiUx617Laws', 'пункт навигации без подсказки'),
+    # П-611: журнал датчиков, прогноз износа, PDF
+    (CORE + 'Report/Extras611.cs', '        while (_rows.Count > MaxRows) _rows.RemoveFirst();\n', '', 'Stage611Laws', 'журнал без предела строк'),
+    (CORE + 'Report/Extras611.cs', '        if (!Recording) return;\n', '', 'Stage611Laws', 'журнал пишет без записи'),
+    (CORE + 'Report/Extras611.cs', 'if (r.Value is not { } v || !double.IsFinite(v)) continue;', 'if (r.Value is not { } v) continue;', 'Stage611Laws', 'NaN в журнале'),
+    (CORE + 'Report/Extras611.cs', 's.IndexOfAny(new[] { \';\', \'"\', \'\\n\', \'\\r\' }) >= 0', 's.IndexOfAny(new[] { \'"\', \'\\n\', \'\\r\' }) >= 0', 'Stage611Laws', '«;» в имени датчика без кавычек'),
+    (CORE + 'Report/Extras611.cs', 'if (w <= 0 || w > 100 || h < 100) return null;', 'if (w <= 0 || w > 100) return null;', 'Stage611Laws', 'прогноз по паре часов'),
+    (CORE + 'Report/Extras611.cs', 'return h * (100.0 - w) / w;', 'return h * 100.0 / w;', 'Stage611Laws', 'прогноз без уже стёртого'),
+    (CORE + 'Report/Extras611.cs', 'if (years > 50) return', 'if (years > 500) return', 'Stage611Laws', '«больше 50 лет» не пишется'),
+    (CORE + 'Report/Extras611.cs', 'foreach (var o in offsets) W($"{o:D10} 00000 n \\n");', 'foreach (var o in offsets) W($"{o + 1:D10} 00000 n \\n");', 'Stage611Laws', 'PDF: таблица xref мимо объектов'),
+    (CORE + 'Report/Extras611.cs', '|| p.Rgb.Length != p.Width * p.Height * 3) throw', '|| false) throw', 'Stage611Laws', 'PDF: пиксели не сходятся с размером'),
+    (CORE + 'Hardware/InfoSections.cs', '                (T("Row.Forecast"), PcInfo.Core.Report.DiskForecast.Text(d.Smart?.WearPercent, d.Smart?.PowerOnHours, lang)),\n', '', 'Stage611Laws', 'нет строки прогноза у диска'),
+    (APP + 'ViewModels/SensorsViewModel.cs', '        if (Logging) Log.Clear();\n', '', 'Stage611Laws', 'новая запись журнала с хвостом старой'),
 ]
 
 

@@ -50,7 +50,20 @@
                                 <Run Text="{Binding [Sensors.Window], Source={x:Static s:Loc.Instance}, Mode=OneWay}"/>
                             </TextBlock>
                         </StackPanel>
-                        <Button Grid.Column="1" Style="{StaticResource PillButton}" VerticalAlignment="Top" Command="{Binding TogglePauseCommand}">
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                        <Button Style="{StaticResource PillButton}" Margin="0,0,6,0" Command="{Binding ToggleLogCommand}"
+                                ToolTip="{Binding [Sensors.Log.Hint], Source={x:Static s:Loc.Instance}}">
+                            <Grid>
+                                <TextBlock Text="{Binding [Sensors.Log.Start], Source={x:Static s:Loc.Instance}}"
+                                           Visibility="{Binding Logging, Converter={StaticResource BoolToCollapsedInverse}}"/>
+                                <TextBlock Text="{Binding [Sensors.Log.Stop], Source={x:Static s:Loc.Instance}}"
+                                           Visibility="{Binding Logging, Converter={StaticResource BoolToVis}}"/>
+                            </Grid>
+                        </Button>
+                        <Button Style="{StaticResource PillButton}" Margin="0,0,6,0" Click="OnSaveLog" ToolTip="{Binding LogStatus}"
+                                Visibility="{Binding LogStatus, Converter={StaticResource NullToCollapsed}}"
+                                Content="{Binding [Sensors.Log.Save], Source={x:Static s:Loc.Instance}}"/>
+                        <Button Style="{StaticResource PillButton}" VerticalAlignment="Top" Command="{Binding TogglePauseCommand}">
                             <Grid>
                                 <TextBlock Text="{Binding [Sensors.Pause], Source={x:Static s:Loc.Instance}}"
                                            Visibility="{Binding IsPaused, Converter={StaticResource BoolToCollapsedInverse}}"/>
@@ -58,6 +71,7 @@
                                            Visibility="{Binding IsPaused, Converter={StaticResource BoolToVis}}"/>
                             </Grid>
                         </Button>
+                        </StackPanel>
                     </Grid>
                     <c:LiveChart x:Name="BigChart" Height="190" Margin="0,10,0,0" ShowLabels="True" Points="{Binding SelectedPoints}" Now="{Binding Now}"
                                  Pickable="True" PickT="{Binding PickT, Mode=TwoWay}" WallNow="{Binding WallNow}" Kind="{Binding Selected.Reading.Kind}"
