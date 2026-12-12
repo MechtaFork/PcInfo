@@ -338,6 +338,10 @@ MUTANTS = [
     (CORE + 'Report/Extras611.cs', '|| p.Rgb.Length != p.Width * p.Height * 3) throw', '|| false) throw', 'Stage611Laws', 'PDF: пиксели не сходятся с размером'),
     (CORE + 'Hardware/InfoSections.cs', '                (T("Row.Forecast"), PcInfo.Core.Report.DiskForecast.Text(d.Smart?.WearPercent, d.Smart?.PowerOnHours, lang)),\n', '', 'Stage611Laws', 'нет строки прогноза у диска'),
     (APP + 'ViewModels/SensorsViewModel.cs', '        if (Logging) Log.Clear();\n', '', 'Stage611Laws', 'новая запись журнала с хвостом старой'),
+    (CORE + 'Hardware/Drivers.cs', '            if (!seen.Add(id)) continue;\n', '', 'Stage611Laws', 'драйвер устройства дважды'),
+    (CORE + 'Hardware/Drivers.cs', '            if (string.IsNullOrWhiteSpace(name)) continue;\n', '            name ??= "";\n', 'Stage611Laws', 'драйвер без имени строкой'),
+    (CORE + 'Hardware/Drivers.cs', 'd.Signed == false ? Strings.T("Drv.Unsigned", lang) : null', 'null', 'Stage611Laws', 'неподписанный драйвер без пометки'),
+    (APP + 'ViewModels/HardwareViewModel.cs', 'Sections = _drivers is null ? list : list.Append(Drivers.Section(_drivers, _driversStatus, Loc.Instance.Lang)).ToList();', 'Sections = list;', 'Stage611Laws', 'раздела драйверов нет на странице'),
 ]
 
 

@@ -139,4 +139,69 @@ public class Stage611Laws
         Assert.Throws<ArgumentException>(() => PdfWriter.FromImages(Array.Empty<PdfWriter.Page>()));
         Assert.Throws<ArgumentException>(() => PdfWriter.FromImages(new[] { new PdfWriter.Page(new byte[5], 2, 2) }));
     }
+    [Fact]
+    public void Драйверы_без_повторов_по_классам_и_неподписанные_помечены()
+    {
+        var rnd = new Random(6114);
+        string[] classes = { "DISPLAY", "net", "MEDIA", "", "WEIRDCLASS" };
+        var rows = new List<PcInfo.Core.Sources.WmiRow>();
+        for (var k = 0; k < 300; k++)
+        {
+            var id = "DEV" + rnd.Next(120);
+            rows.Add(new PcInfo.Core.Sources.WmiRow(("DeviceName", rnd.Next(15) == 0 ? "  " : "Device " + id), ("DeviceID", id),
+                ("DeviceClass", classes[rnd.Next(classes.Length)]), ("DriverVersion", "1.2." + rnd.Next(9)), ("DriverDate", "20240105000000.******+***"),
+                ("DriverProviderName", rnd.Next(3) == 0 ? null : "Vendor"), ("IsSigned", rnd.Next(10) != 0)));
+        }
+        var list = Drivers.Parse(rows);
+        Assert.Equal(list.Count, list.Select(d => d.Device).Distinct().Count()); // одно устройство - один раз
+        Assert.DoesNotContain(list, d => string.IsNullOrWhiteSpace(d.Device));
+        Assert.All(list, d => Assert.Equal(d.Class, d.Class.ToUpperInvariant()));
+        Assert.Contains(list, d => d.Class == "OTHER"); // пустой класс - «прочие»
+        Assert.Equal(list.OrderBy(d => d.Class, StringComparer.Ordinal).ThenBy(d => d.Device, StringComparer.CurrentCultureIgnoreCase).Select(d => d.Device), list.Select(d => d.Device));
+        var sec = Drivers.Section(list, PcInfo.Core.Sources.SourceStatus.Ok, Lang.Ru);
+        Assert.Equal(list.Count, sec.Groups.Sum(g => g.Rows.Count));
+        Assert.Equal(list.Count(d => d.Signed == false), sec.Groups.Sum(g => g.Rows.Count(r => r.Hint is not null)));
+        Assert.Contains(sec.Groups, g => g.Title == "Видеоадаптеры");
+        Assert.Contains(sec.Groups, g => g.Title == "WEIRDCLASS"); // неизвестный класс - как есть
+        Assert.Contains("05.01.2024", sec.Groups.SelectMany(g => g.Rows).First().Value);
+        Assert.Equal("-", Drivers.Value(new DriverInfo("x", "OTHER", null, null, null, null), Lang.Ru));
+        var empty = Drivers.Section(Array.Empty<DriverInfo>(), PcInfo.Core.Sources.SourceStatus.AccessDenied, Lang.Ru);
+        Assert.Contains("не отдала", empty.Notes.Single());
+        // страница: раздел внизу, в отчёт не идёт
+        var vm = new HardwareViewModel(UiHarness.Services(Fixtures.Sources("pc-home.json")));
+        vm.SetSnapshot(HardwareCollector.Collect(Fixtures.Sources("pc-home.json")));
+        vm.SetDrivers(PcInfo.Core.Demo.DemoDrivers.List(), PcInfo.Core.Sources.SourceStatus.Ok);
+        Assert.Equal(Drivers.SectionId, vm.Sections[^1].Id);
+        Assert.DoesNotContain(InfoSections.Build(vm.Snapshot!, Lang.Ru), x => x.Id == Drivers.SectionId);
+        vm.Detach();
+    }
+
+    [Fact]
+    public void Раздел_драйверов_на_странице_Железо_читается_целиком()
+    {
+        WpfRunner.Run(() =>
+        {
+            var ui = new UiHarness();
+            try
+            {
+                foreach (var theme in new[] { "EmeraldGlass", "Mac84" })
+                {
+                    ui.Vm.SetTheme(theme);
+                    ui.RefreshResources();
+                    var bmp = ui.Render(PcInfo.App.ViewModels.AppPage.Hardware, 1280, 3600);
+                    var problems = ViewChecks.Problems(ui.Root, bmp, "hardware-drivers-" + theme);
+                    ViewChecks.Save(bmp, "hardware-drivers-" + theme);
+                    Assert.True(problems.Count == 0, string.Join("\n", problems.Take(20)));
+                    var texts = ViewChecks.Texts(ui.Root).Select(x => x.Text).ToList();
+                    Assert.Contains("Драйверы", texts);
+                    Assert.Contains("Old Gamepad Driver", texts);
+                }
+            }
+            finally
+            {
+                ui.Close();
+                PcInfo.App.Services.ThemeService.Apply("EmeraldGlass");
+            }
+        });
+    }
 }

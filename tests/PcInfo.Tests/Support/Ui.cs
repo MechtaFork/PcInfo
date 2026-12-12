@@ -49,6 +49,7 @@ internal sealed class UiHarness
         // остаётся в окне, чтобы смена темы доходила до него, как в настоящей программе.
         Root = (FrameworkElement)Window.Content;
         Vm.Hardware.SetSnapshot(HardwareCollector.Collect(hw));
+        Vm.Hardware.SetDrivers(PcInfo.Core.Demo.DemoDrivers.List(), PcInfo.Core.Sources.SourceStatus.Ok); // П-611: раздел драйверов во всех кадрах
         Vm.Sensors.Start();
         var demo = new DemoSensorSource(9);
         for (var i = 0; i < 150; i++) Vm.Sensors.Apply(i, demo.Read());

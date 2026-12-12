@@ -30,6 +30,9 @@ public sealed partial class HardwareViewModel : ObservableObject
             var sources = _services.Hardware();
             var snap = await Task.Run(() => HardwareCollector.Collect(sources));
             SetSnapshot(snap);
+            // драйверы (П-611) - вторым запросом: список длинный, сведения о железе не ждут его
+            var drv = await Task.Run(() => Drivers.Collect(sources.Wmi));
+            SetDrivers(drv.List, drv.Status);
         }
         finally
         {
@@ -45,9 +48,22 @@ public sealed partial class HardwareViewModel : ObservableObject
         Loaded?.Invoke(snap);
     }
 
+    private IReadOnlyList<DriverInfo>? _drivers;
+    private PcInfo.Core.Sources.SourceStatus _driversStatus;
+
+    /// <summary>Драйверы устройств - раздел внизу страницы (тесты и кадры ставят свой список).</summary>
+    public void SetDrivers(IReadOnlyList<DriverInfo> list, PcInfo.Core.Sources.SourceStatus status)
+    {
+        _drivers = list;
+        _driversStatus = status;
+        Rebuild();
+    }
+
     private void Rebuild()
     {
-        if (Snapshot is not null) Sections = InfoSections.Build(Snapshot, Loc.Instance.Lang);
+        if (Snapshot is null) return;
+        var list = InfoSections.Build(Snapshot, Loc.Instance.Lang);
+        Sections = _drivers is null ? list : list.Append(Drivers.Section(_drivers, _driversStatus, Loc.Instance.Lang)).ToList();
     }
 
     public string ToText() => InfoSections.ToText(Sections);

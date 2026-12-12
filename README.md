@@ -19,7 +19,7 @@ Code, tests and docs are written by Claude (Anthropic) in Claude Code. Ideas, te
 | Page | What |
 |---|---|
 | Overview | Like Performance in Task Manager: processor, memory, every disk, every graphics card, network - a small chart and % for each; the chosen one gets a big chart for 60 s or 5 min, temperature and clock, and "used of total" for memory, disks and video memory |
-| Hardware | Processor (cores, threads, clocks, cache), graphics (video memory as in Task Manager, driver, display mode), memory (total, slots, every stick: size, speed, type, maker), disks (type, bus, health, SMART: temperature, wear, power-on hours and a wear forecast at the same rate), board and BIOS, monitors from EDID (model, diagonal, native resolution, refresh), Windows |
+| Hardware | Processor (cores, threads, clocks, cache), graphics (video memory as in Task Manager, driver, display mode), memory (total, slots, every stick: size, speed, type, maker), disks (type, bus, health, SMART: temperature, wear, power-on hours and a wear forecast at the same rate), board and BIOS, monitors from EDID (model, diagonal, native resolution, refresh), Windows; at the bottom - drivers of all devices by class: version, date, provider, unsigned ones marked |
 | Sensors | Temperatures, load, clocks, fans, power, video memory; a chart of the chosen sensor (click the chart for the HH:MM:SS time and value of a point) and small charts for 5 minutes; a "To top" button in the long list; an overheat warning once per episode; limits for CPU, GPU, disks and board. Without administrator rights silent sensors show "-", not "0 MHz", and the CPU clock comes from Windows; a log of all sensors once a second (up to a day) as CSV for Excel |
 | Ports and devices | USB tree: controller - hub - device, the name the device reports itself, port and hub ("port 3, hub 2, USB 2.0 port"), free ports, speed, power, problems; listening network ports (TCP/UDP, address, PID, program and path); connections on demand. View only: nothing is closed |
 | Disk usage | Like WinDirStat: a multi-threaded scan of a drive or folder (a whole NTFS drive as administrator reads the MFT file table, like WizTree), progress and Stop, inaccessible folders are skipped and marked; a folder tree by size with shares, a treemap (area is size, color is file type, double-click opens a folder), extensions, the largest files and folders, duplicates by SHA-256, the previous scan opens at once. Cache and junk separately: Temp, browser caches, Windows Update, shader caches, npm/pip/NuGet/Gradle, dumps, error reports, old installers in Downloads, logs - each explained; deletion goes to the Recycle Bin only, only what is checked, after a confirmation with the total. CSV and HTML export |
@@ -70,7 +70,7 @@ install it, it only shows whether it is installed.
 
 ## Checks
 
-358 xUnit laws: random and broken WMI answers never crash collection, EDID and port tables round-trip, units
+360 xUnit laws: random and broken WMI answers never crash collection, EDID and port tables round-trip, units
 and rounding, two hours of accelerated sensor history do not grow, one overheat warning per episode, a zero
 from a sensor without rights is "no data", sensor ids are unique, the memory test takes no more than chosen,
 stress stops within a fraction of a second, throttling on synthetic series, the history survives a broken file,

@@ -57,3 +57,20 @@ public static class DemoSearch
         return idx;
     }
 }
+
+/// <summary>Драйверы для кадров и законов вида (постоянные, как на обычном ПК).</summary>
+public static class DemoDrivers
+{
+    public static IReadOnlyList<PcInfo.Core.Hardware.DriverInfo> List() => new PcInfo.Core.Hardware.DriverInfo[]
+    {
+        new("NVIDIA GeForce RTX 5060 Ti", "DISPLAY", "32.0.15.8180", new DateTime(2026, 11, 20), "NVIDIA", true),
+        new("Realtek PCIe 2.5GbE Family Controller", "NET", "10.68.815.2023", new DateTime(2025, 8, 15), "Realtek", true),
+        new("Intel(R) Wi-Fi 6 AX200 160MHz", "NET", "23.60.0.10", new DateTime(2025, 3, 2), "Intel", true),
+        new("Realtek High Definition Audio", "MEDIA", "6.0.9600.1", new DateTime(2024, 9, 1), "Realtek", true),
+        new("USB Root Hub (USB 3.0)", "USB", "10.0.26100.1", new DateTime(2006, 6, 21), "Microsoft", true),
+        new("AMD GPIO Controller", "SYSTEM", "2.2.0.130", new DateTime(2023, 5, 10), "Advanced Micro Devices, Inc", true),
+        new("Standard NVM Express Controller", "SCSIADAPTER", "10.0.26100.1", new DateTime(2006, 6, 21), "Microsoft", true),
+        new("Samsung SSD 980 PRO 1TB", "DISKDRIVE", "10.0.26100.1", new DateTime(2006, 6, 21), "Microsoft", true),
+        new("Old Gamepad Driver", "HIDCLASS", "1.0.0.3", new DateTime(2019, 1, 7), "Unknown Vendor", false),
+    };
+}
