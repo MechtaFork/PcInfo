@@ -356,6 +356,8 @@ MUTANTS = [
     (CORE + 'Sensors/MiniSensors.cs', 'return total?.Value ?? cpu.Average(r => r.Value!.Value);', 'return cpu.Max(r => r.Value!.Value);', 'Stage611bLaws', 'загрузка процессора - максимум ядра'),
     (CORE + 'Sensors/MiniSensors.cs', 'Math.Clamp(x, 0, 100).ToString(', 'x.ToString(', 'Stage611bLaws', 'загрузка больше 100 %'),
     (CORE + 'Sensors/MiniSensors.cs', 'Temp("disk.temp", Max(DeviceKind.Storage, SensorKind.Temperature), limits.Storage);', 'Temp("disk.temp", Max(DeviceKind.Storage, SensorKind.Temperature), limits.Cpu);', 'Stage611bLaws', 'диск по порогу процессора'),
+    (APP + 'Views/SensorsView.xaml', '<CheckBox x:Name="TrayAlertsBox" Style="{StaticResource Tick}" ', '<CheckBox x:Name="TrayAlertsBox" ', 'UiUx617Laws', 'флажок трея системный - чёрный на тёмном'),
+    (APP + 'Views/SearchView.xaml', '<CheckBox Style="{StaticResource Tick}" Content="{Binding [Find.Hotkey]', '<CheckBox Content="{Binding [Find.Hotkey]', 'UiUx617Laws', 'флажок поиска системный'),
     (APP + 'Views/MiniSensorsWindow.cs', '            _vm.Applied -= OnFrame;\n', '', 'Stage611bLaws', 'закрытое мини-окно слушает кадры'),
     (APP + 'Views/MiniSensorsWindow.cs', '        Topmost = true;\n', '', 'Stage611bLaws', 'мини-окно не поверх'),
     (APP + 'Views/MiniSensorsWindow.cs', 'if (r.Hot) value.SetResourceReference(TextBlock.ForegroundProperty, "Danger");', '', 'Stage611bLaws', 'горячее без цвета'),

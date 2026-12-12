@@ -25,7 +25,7 @@ def run_tests():
     os.makedirs(os.path.join(ROOT, "coverage"), exist_ok=True)
     cmd = [
         "dotnet", "test", os.path.join(ROOT, "tests", "PcInfo.Tests"), "--nologo", "-c", "Debug",
-        "--filter", os.environ.get("PCINFO_COV_FILTER", "Kind!=Launch&Kind!=Perf")  # Perf - замеры времени: под покрытием код в разы медленнее,
+        "--filter", os.environ.get("PCINFO_COV_FILTER", "Kind!=Launch&Kind!=Perf"),  # Perf - замеры времени: под покрытием код в разы медленнее,
         "/p:CollectCoverage=true",
         "/p:CoverletOutputFormat=cobertura",
         "/p:CoverletOutput=" + os.path.join(ROOT, "coverage") + os.sep,

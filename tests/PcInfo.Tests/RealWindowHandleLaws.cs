@@ -45,6 +45,10 @@ public class RealWindowHandleLaws
         }
         // утечка хэндла на окно даёт +10 за последние десять; шум соседей - отдельные всплески: меньшее из трёх последних против
         // большего из трёх после разогрева
-        Assert.True(handles.TakeLast(3).Min() - handles.Skip(3).Take(3).Max() <= 6, "хэндлы/потоки/пул: " + string.Join(", ", list));
+        // q4 12.12: пул потоков дорос на поток (6 -> 7) посреди серии - ступенька +7 и дальше ровно (1305 x4). Утечка на окно
+        // растёт и в конце, поэтому ступенька до 12 прощается, только если последние пять окон ровные (разброс <= 1).
+        var growth = handles.TakeLast(3).Min() - handles.Skip(3).Take(3).Max();
+        var tailFlat = handles.TakeLast(5).Max() - handles.TakeLast(5).Min() <= 1;
+        Assert.True(growth <= 6 || (growth <= 12 && tailFlat), "хэндлы/потоки/пул: " + string.Join(", ", list));
     }
 }

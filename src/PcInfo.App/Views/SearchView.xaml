@@ -175,9 +175,9 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Margin="0,0,12,0">
-                    <CheckBox Content="{Binding [Find.Hidden], Source={x:Static s:Loc.Instance}}" IsChecked="{Binding ShowHidden}" Margin="0,0,0,6"/>
-                    <CheckBox Content="{Binding [Find.System], Source={x:Static s:Loc.Instance}}" IsChecked="{Binding ShowSystem}" Margin="0,0,0,6"/>
-                    <CheckBox Content="{Binding [Find.Hotkey], Source={x:Static s:Loc.Instance}}" IsChecked="{Binding HotkeyOn}" Margin="0,0,0,10"/>
+                    <CheckBox Style="{StaticResource Tick}" Content="{Binding [Find.Hidden], Source={x:Static s:Loc.Instance}}" IsChecked="{Binding ShowHidden}" Margin="0,0,0,6"/>
+                    <CheckBox Style="{StaticResource Tick}" Content="{Binding [Find.System], Source={x:Static s:Loc.Instance}}" IsChecked="{Binding ShowSystem}" Margin="0,0,0,6"/>
+                    <CheckBox Style="{StaticResource Tick}" Content="{Binding [Find.Hotkey], Source={x:Static s:Loc.Instance}}" IsChecked="{Binding HotkeyOn}" Margin="0,0,0,10"/>
                     <TextBlock Style="{StaticResource Label}" Text="{Binding IndexInfo}" TextWrapping="Wrap"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1">

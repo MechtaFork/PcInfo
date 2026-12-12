@@ -151,6 +151,32 @@ public class UiUx617Laws
         Assert.True(missing.Count == 0, "без видимого фокуса: " + string.Join(", ", missing));
     }
 
+    /// <summary>
+    /// Флажок без стиля - системный CheckBox с чёрным текстом: на тёмных темах не читается (q4 12.12: «Значок в трее» на
+    /// «Датчиках»). Каждый CheckBox в разметке окон берёт стиль темы (Tick или свой).
+    /// </summary>
+    [Fact]
+    public void У_каждого_флажка_в_разметке_стиль_темы()
+    {
+        var dir = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "PcInfo.App");
+        var files = Directory.GetFiles(Path.GetFullPath(dir), "*.xaml", SearchOption.AllDirectories).Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"));
+        var bare = new List<string>();
+        foreach (var f in files)
+        {
+            var doc = XDocument.Load(f, LoadOptions.SetLineInfo);
+            foreach (var cb in doc.Descendants().Where(e => e.Name.LocalName == "CheckBox"))
+            {
+                if (cb.Attribute("Style") != null) continue;
+                // стиль может прийти от неявного стиля CheckBox в ресурсах предков
+                var implicitStyle = cb.Ancestors().Any(a => a.Elements().Where(r => r.Name.LocalName.EndsWith(".Resources", StringComparison.Ordinal))
+                    .SelectMany(r => r.Descendants()).Any(st => st.Name.LocalName == "Style" && st.Attribute(XName.Get("Key", "http://schemas.microsoft.com/winfx/2006/xaml")) == null
+                        && ((string?)st.Attribute("TargetType") ?? "").EndsWith("CheckBox", StringComparison.Ordinal)));
+                if (!implicitStyle) bare.Add($"{Path.GetFileName(f)}:{((System.Xml.IXmlLineInfo)cb).LineNumber}");
+            }
+        }
+        Assert.True(bare.Count == 0, "флажок без стиля темы: " + string.Join(", ", bare));
+    }
+
     [Fact]
     public void У_кнопок_без_подписи_и_у_навигации_есть_подсказки()
     {

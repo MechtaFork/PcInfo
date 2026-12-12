@@ -191,7 +191,7 @@
                         <Button Style="{StaticResource AccentButton}" Margin="0,0,0,8" Command="{Binding ApplyLimitsCommand}"
                                 Content="{Binding [Sensors.Apply], Source={x:Static s:Loc.Instance}}"/>
                     </WrapPanel>
-                    <CheckBox x:Name="TrayAlertsBox" Margin="0,4,0,0" IsChecked="{Binding TrayAlerts, Mode=TwoWay}"
+                    <CheckBox x:Name="TrayAlertsBox" Style="{StaticResource Tick}" Margin="0,4,0,0" IsChecked="{Binding TrayAlerts, Mode=TwoWay}"
                               Content="{Binding [Tray.Alerts], Source={x:Static s:Loc.Instance}}"
                               ToolTip="{Binding [Tray.AlertsTip], Source={x:Static s:Loc.Instance}}"/>
                 </StackPanel>
