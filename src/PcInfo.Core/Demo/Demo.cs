@@ -538,3 +538,120 @@ public sealed class DemoTaskSource : PcInfo.Core.Tasks.ITaskSource
 
     public IReadOnlyList<PcInfo.Core.Tasks.GpuEngineSample> GpuEngines() => DemoSystemStats.Extra(Math.Sin(_tick / 9.0)).Engines;
 }
+
+/// <summary>
+/// Сборка shell items (обратное к ShellItems.Parse): для законов разбора и демо-истории папок в кадрах. Формат - как пишет
+/// Windows: размер, тип, данные; папка - с блоком расширения BEEF0004 нужной версии.
+/// </summary>
+public static class ShellItemWriter
+{
+    private static byte[] Item(byte type, IEnumerable<byte> data)
+    {
+        var body = data.ToArray();
+        var r = new byte[3 + body.Length];
+        BitConverter.GetBytes((ushort)r.Length).CopyTo(r, 0);
+        r[2] = type;
+        body.CopyTo(r, 3);
+        return r;
+    }
+
+    public static byte[] Root(Guid g) => Item(0x1F, new byte[] { 0x50 }.Concat(g.ToByteArray()));
+
+    public static byte[] Drive(string letterColonSlash) => Item(0x2F, System.Text.Encoding.ASCII.GetBytes(letterColonSlash).Concat(new byte[20 - letterColonSlash.Length]));
+
+    public static byte[] Folder(string name, string? shortName = null, DateTime? modified = null, DateTime? created = null, DateTime? accessed = null,
+        long mft = 0, int seq = 0, int version = 9, bool file = false, uint size = 0)
+    {
+        var sn = shortName ?? (name.Length <= 12 && name.All(c => c < 0x80) ? name.ToUpperInvariant() : "LONGNA~1");
+        var data = new List<byte> { 0 };
+        data.AddRange(BitConverter.GetBytes(size));
+        data.AddRange(modified is { } m ? PcInfo.Core.ShellBags.ShellItems.DosBytes(m) : new byte[4]);
+        data.AddRange(BitConverter.GetBytes((ushort)(file ? 0x20 : 0x10)));
+        data.AddRange(System.Text.Encoding.Latin1.GetBytes(sn));
+        data.Add(0);
+        if ((3 + data.Count) % 2 == 1) data.Add(0);
+        var nameAt = version >= 9 ? 46 : version >= 8 ? 42 : version >= 7 ? 38 : 20;
+        var ext = new byte[nameAt];
+        BitConverter.GetBytes((ushort)version).CopyTo(ext, 2);
+        BitConverter.GetBytes(0xBEEF0004u).CopyTo(ext, 4);
+        if (created is { } c) PcInfo.Core.ShellBags.ShellItems.DosBytes(c).CopyTo(ext, 8);
+        if (accessed is { } a) PcInfo.Core.ShellBags.ShellItems.DosBytes(a).CopyTo(ext, 12);
+        ext[16] = 0x2E;
+        if (version >= 7 && nameAt >= 28)
+        {
+            BitConverter.GetBytes((uint)(mft & 0xFFFFFFFF)).CopyTo(ext, 20);
+            BitConverter.GetBytes((ushort)(mft >> 32)).CopyTo(ext, 24);
+            BitConverter.GetBytes((ushort)seq).CopyTo(ext, 26);
+        }
+        var block = ext.Concat(System.Text.Encoding.Unicode.GetBytes(name)).Concat(new byte[] { 0, 0, 0, 0 }).ToArray(); // имя, конец, смещение блока
+        BitConverter.GetBytes((ushort)block.Length).CopyTo(block, 0);
+        data.AddRange(block);
+        return Item((byte)(file ? 0x32 : 0x31), data);
+    }
+
+    public static byte[] Network(string unc) => Item(0x41, new byte[] { 0, 0x80 }.Concat(System.Text.Encoding.ASCII.GetBytes(unc)).Concat(new byte[] { 0, 0 }));
+
+    public static byte[] Uri(string uri) => Item(0x61, new byte[] { 0x80, 0, 0, 0, 0 }.Concat(System.Text.Encoding.Unicode.GetBytes(uri)).Concat(new byte[] { 0, 0 }));
+
+    public static byte[] Device(string name) => Item(0x00, new byte[] { 0, 0, 0, 0, 0 }.Concat(System.Text.Encoding.Unicode.GetBytes(name)).Concat(new byte[] { 0, 0 }));
+
+    public static byte[] Delegate(string name, DateTime? modified = null)
+    {
+        var inner = Folder(name, modified: modified);
+        return Item(0x74, new byte[] { 0, 0, 0, (byte)'C', (byte)'F', (byte)'S', (byte)'F' }.Concat(inner));
+    }
+
+    public static byte[] Mru(params int[] order) => order.Concat(new[] { -1 }).SelectMany(BitConverter.GetBytes).ToArray();
+}
+
+/// <summary>Демо-история папок для кадров и законов страницы (ничего настоящего): диски, флешка, сеть, архив, телефон, удалённая папка.</summary>
+public sealed class DemoShellBags : PcInfo.Core.ShellBags.IShellBagSource
+{
+    public static readonly DateTime T0 = new(2026, 12, 12, 9, 30, 0, DateTimeKind.Utc);
+
+    public static PcInfo.Core.ShellBags.MemNode Tree()
+    {
+        var root = new PcInfo.Core.ShellBags.MemNode("BagMRU", T0);
+        void Add(PcInfo.Core.ShellBags.MemNode parent, int n, byte[] item, DateTime lw, int slot) =>
+            (parent.Values[n.ToString()], parent.Child(n.ToString(), lw).Values["NodeSlot"]) = (item, slot);
+        var pc = new Guid("20D04FE0-3AEA-1069-A2D8-08002B30309D");
+        Add(root, 0, ShellItemWriter.Root(pc), T0.AddMinutes(-5), 1);
+        Add(root, 1, ShellItemWriter.Network(@"\\nas\media"), T0.AddDays(-3), 2);
+        Add(root, 2, ShellItemWriter.Root(new Guid("374DE290-123F-4565-9164-39C4925E467B")), T0.AddDays(-1), 3);
+        Add(root, 3, ShellItemWriter.Device("Phone - Internal storage"), T0.AddDays(-9), 4);
+        root.Values["MRUListEx"] = ShellItemWriter.Mru(0, 2, 1, 3);
+        var pcNode = root.Child("0");
+        Add(pcNode, 0, ShellItemWriter.Drive(@"C:\"), T0.AddMinutes(-5), 5);
+        Add(pcNode, 1, ShellItemWriter.Drive(@"D:\"), T0.AddDays(-2), 6);
+        Add(pcNode, 2, ShellItemWriter.Drive(@"E:\"), T0.AddDays(-6), 7);
+        pcNode.Values["MRUListEx"] = ShellItemWriter.Mru(0, 1, 2);
+        var c = pcNode.Child("0");
+        Add(c, 0, ShellItemWriter.Folder("Projects", modified: T0.AddDays(-1), created: T0.AddDays(-200), accessed: T0.AddMinutes(-5), mft: 51234, seq: 3), T0.AddMinutes(-5), 8);
+        Add(c, 1, ShellItemWriter.Folder("Games", modified: T0.AddDays(-20), created: T0.AddDays(-400), mft: 6012, seq: 1), T0.AddDays(-4), 9);
+        c.Values["MRUListEx"] = ShellItemWriter.Mru(0, 1);
+        var proj = c.Child("0");
+        Add(proj, 0, ShellItemWriter.Folder("PcInfo", modified: T0.AddHours(-2), created: T0.AddDays(-50), mft: 81234, seq: 7), T0.AddMinutes(-5), 10);
+        Add(proj, 1, ShellItemWriter.Folder("Sources.zip", file: true, size: 1 << 20, modified: T0.AddDays(-8)), T0.AddDays(-8), 11);
+        proj.Values["MRUListEx"] = ShellItemWriter.Mru(0, 1);
+        Add(proj.Child("1"), 0, ShellItemWriter.Folder("docs", modified: T0.AddDays(-8)), T0.AddDays(-8), 12);
+        proj.Child("1").Values["MRUListEx"] = ShellItemWriter.Mru(0);
+        var d = pcNode.Child("1");
+        Add(d, 0, ShellItemWriter.Folder("Photos 2025", shortName: "PHOTOS~1", modified: T0.AddDays(-30), mft: 777, seq: 2), T0.AddDays(-2), 13);
+        d.Values["MRUListEx"] = ShellItemWriter.Mru(0);
+        var e = pcNode.Child("2");
+        Add(e, 0, ShellItemWriter.Folder("Backup", modified: T0.AddDays(-6)), T0.AddDays(-6), 14);
+        e.Values["MRUListEx"] = ShellItemWriter.Mru(0);
+        var nas = root.Child("1");
+        Add(nas, 0, ShellItemWriter.Folder("Music", modified: T0.AddDays(-3)), T0.AddDays(-3), 15);
+        nas.Values["MRUListEx"] = ShellItemWriter.Mru(0);
+        return root;
+    }
+
+    public IReadOnlyList<PcInfo.Core.ShellBags.BagRoot> Live() =>
+        new[] { new PcInfo.Core.ShellBags.BagRoot("UsrClass", @"HKCU\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\BagMRU", Tree(), true) };
+
+    /// <summary>Есть ли папка в демо: «D:\Photos 2025» удалена, остальное на месте.</summary>
+    public static bool Exists(string path) => !path.StartsWith(@"D:\Photos", StringComparison.OrdinalIgnoreCase);
+
+    public static bool Removable(string root) => root.StartsWith("E:", StringComparison.OrdinalIgnoreCase);
+}

@@ -89,6 +89,25 @@ public sealed record AppServices(
     /// <summary>Остальные действия диспетчера задач (null - только просмотр; в законах - запись вызовов).</summary>
     public PcInfo.Core.Tasks.ITaskActions? TaskActions { get; init; }
 
+    /// <summary>История папок (этап 13): живой реестр текущего пользователя (null - нет).</summary>
+    public PcInfo.Core.ShellBags.IShellBagSource? ShellBags { get; init; }
+
+    /// <summary>Очистка истории папок (null - только просмотр; в законах - запись вызовов).</summary>
+    public PcInfo.Core.ShellBags.IBagCleaner? BagCleaner { get; init; }
+
+    /// <summary>Куда класть копии .reg перед очисткой.</summary>
+    public string BagBackupDir { get; init; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PcInfo", "shellbags-backup");
+
+    /// <summary>Есть ли папка (история папок: «папки уже нет»); в законах - свой ответ.</summary>
+    public Func<string, bool> FolderExists { get; init; } = Directory.Exists;
+
+    /// <summary>Корень диска - съёмный (флешка) или его нет сейчас.</summary>
+    public Func<string, bool> IsRemovableRoot { get; init; } = root =>
+    {
+        var d = new DriveInfo(root);
+        return !d.IsReady || d.DriveType == DriveType.Removable;
+    };
+
     /// <summary>Папка Windows (по ней узнаётся системный диск для предупреждения теста диска).</summary>
     public string SystemFolder { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
 }

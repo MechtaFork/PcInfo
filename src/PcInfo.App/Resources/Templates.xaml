@@ -20,6 +20,7 @@
     <c:EmptyToVisibleConverter x:Key="EmptyToVis"/>
     <c:ZeroToVisibleConverter x:Key="ZeroToVis"/>
     <c:BoolToDockConverter x:Key="BoolToDock"/>
+    <c:BarHeightConverter x:Key="BarHeight"/>
 
     <!-- Строки «подпись - значение». Колонка подписей общая на карточку (SharedSizeGroup),
          поэтому значения стоят ровно; подпись не шире 210 и переносится. -->

@@ -27,6 +27,7 @@ public static class RealServices
                 FastScan = (root, p, ct) => MftScanner.Applies(root, Admin()) ? MftScanner.TryScan(root, p, ct) : null,
                 Recycler = new ShellRecycler(), RecycleBinSize = ShellRecycler.RecycleBinSize,
                 DiskCacheDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PcInfo", "diskscan"),
-                Tasks = new TaskSource(), ProcControl = new ProcessControl(), TaskActions = new TaskActions(exePath) };
+                Tasks = new TaskSource(), ProcControl = new ProcessControl(), TaskActions = new TaskActions(exePath),
+                ShellBags = new ShellBagSource(), BagCleaner = new ShellBagCleaner() };
     }
 }

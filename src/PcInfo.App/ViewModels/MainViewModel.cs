@@ -8,7 +8,7 @@ using PcInfo.Core.Settings;
 
 namespace PcInfo.App.ViewModels;
 
-public enum AppPage { Overview, Hardware, Sensors, Ports, Disk, Tasks, Tests, Report }
+public enum AppPage { Overview, Hardware, Sensors, Ports, Disk, Tasks, Folders, Tests, Report }
 
 /// <summary>Главное окно: страницы, тема, язык, права, отчёт.</summary>
 public sealed partial class MainViewModel : ObservableObject, IDisposable
@@ -32,6 +32,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Ports = new PortsViewModel(services);
         Disk = new DiskViewModel(services);
         Tasks = new TasksViewModel(services) { ShowPerformance = () => Page = AppPage.Overview };
+        Folders = new FoldersViewModel(services);
         Tests = new TestsViewModel(services, () => _settings, SaveSettings);
         BenchHistory = new PcInfo.Core.Bench.BenchHistory(services.BenchHistoryPath);
         Stress = new StressViewModel(services, Sensors, BenchHistory);
@@ -78,6 +79,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Этап 12: диспетчер задач.</summary>
     public TasksViewModel Tasks { get; }
+
+    /// <summary>Этап 13: история папок (ShellBags).</summary>
+    public FoldersViewModel Folders { get; }
     public TestsViewModel Tests { get; }
     public StressViewModel Stress { get; }
     public PerfViewModel Perf { get; }
@@ -144,6 +148,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (value == AppPage.Report) RebuildReport();
         if (value == AppPage.Disk && !Disk.HasResult) Disk.LoadCached();
         Tasks.Active = value == AppPage.Tasks;
+        if (value == AppPage.Folders && !Folders.Loaded) _ = Folders.LoadAsync();
         if (value == AppPage.Tests) { History.Refresh(); FullRun.RefreshCard(); }
     }
 
@@ -220,6 +225,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Ports.Detach();
         Disk.Dispose();
         Tasks.Dispose();
+        Folders.Detach();
         Overview.Dispose();
         Stress.Dispose();
         Gpu.Dispose();

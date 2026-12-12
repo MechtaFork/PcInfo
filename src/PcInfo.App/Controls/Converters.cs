@@ -127,3 +127,16 @@ public sealed class BoolToDockConverter : IValueConverter
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
+
+/// <summary>Доля 0..1 - высота столбика (параметр - полная высота); ненулевая доля - не ниже 2 px, чтобы день было видно.</summary>
+public sealed class BarHeightConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        var full = parameter is string p && double.TryParse(p, NumberStyles.Float, CultureInfo.InvariantCulture, out var f) ? f : 40;
+        var v = value is double d && double.IsFinite(d) ? Math.Clamp(d, 0, 1) : 0;
+        return v <= 0 ? 0.0 : Math.Max(2, v * full);
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}

@@ -73,3 +73,19 @@ internal sealed class FakeTaskActions : ITaskActions
         return ElevateResult;
     }
 }
+
+/// <summary>Очистка истории папок в законах: запись вызовов по порядку (копия должна быть раньше удаления), реестр не трогает.</summary>
+internal sealed class FakeBagCleaner : PcInfo.Core.ShellBags.IBagCleaner
+{
+    public List<string> Calls { get; } = new();
+    public bool FailBackup { get; set; }
+
+    public string Backup(string keyPath, string file)
+    {
+        if (FailBackup) throw new IOException("disk full");
+        Calls.Add("backup " + keyPath);
+        return file;
+    }
+
+    public void Remove(string parentKey, string valueName) => Calls.Add($"remove {parentKey} {valueName}");
+}

@@ -79,6 +79,8 @@ public partial class MainWindow : Window
         AdminText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         ThemeName.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         _vm.Tasks.Compact = compact;
+        _vm.Folders.Compact = compact;
+        FoldersPage.ApplyCompact(compact);
         TasksPage.ApplyCompact(compact);
         if (compact)
         {
@@ -143,6 +145,7 @@ public partial class MainWindow : Window
         PortsPage.Visibility = _vm.Page == AppPage.Ports ? Visibility.Visible : Visibility.Collapsed;
         DiskPage.Visibility = _vm.Page == AppPage.Disk ? Visibility.Visible : Visibility.Collapsed;
         TasksPage.Visibility = _vm.Page == AppPage.Tasks ? Visibility.Visible : Visibility.Collapsed;
+        FoldersPage.Visibility = _vm.Page == AppPage.Folders ? Visibility.Visible : Visibility.Collapsed;
         TestsPage.Visibility = _vm.Page == AppPage.Tests ? Visibility.Visible : Visibility.Collapsed;
         ReportPage.Visibility = _vm.Page == AppPage.Report ? Visibility.Visible : Visibility.Collapsed;
         RefreshButton.Visibility = _vm.Page is AppPage.Hardware or AppPage.Ports ? Visibility.Visible : Visibility.Collapsed;
@@ -154,6 +157,7 @@ public partial class MainWindow : Window
             AppPage.Ports => NavPorts,
             AppPage.Disk => NavDisk,
             AppPage.Tasks => NavTasks,
+            AppPage.Folders => NavFolders,
             AppPage.Tests => NavTests,
             AppPage.Report => NavReport,
             _ => NavHardware,
@@ -218,11 +222,14 @@ public partial class MainWindow : Window
             return true;
         }
         if (key == Key.F && ctrl && !shift && _vm.Page == AppPage.Tasks) { TasksPage.FocusSearch(); return true; }
+        if (key == Key.F && ctrl && !shift && _vm.Page == AppPage.Folders) { FoldersPage.FocusSearch(); return true; }
         if (key == Key.F1 && mods == ModifierKeys.None) { _vm.ToggleHelp(); return true; }
         if (key == Key.Escape && _vm.HelpOpen) { _vm.HelpOpen = false; return true; }
         if (key == Key.F5 && mods == ModifierKeys.None)
         {
             if (_vm.Page == AppPage.Disk) { if (!_vm.Disk.IsBusy) _ = _vm.Disk.ScanAsync(); }
+            else if (_vm.Page == AppPage.Folders) _ = _vm.Folders.LoadAsync();
+            else if (_vm.Page == AppPage.Tasks) _vm.Tasks.Refresh();
             else if (_vm.RefreshCommand.CanExecute(null)) _vm.RefreshCommand.Execute(null);
             return true;
         }
