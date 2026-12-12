@@ -179,7 +179,9 @@ public sealed class FileIndex
             _names[i] = newName;
             _lower[i] = newName.ToLowerInvariant();
             _byName[(_parent[i], newName)] = i;
-            if (_byNameOrder is not null) { RemoveOrdered(i); InsertOrdered(i); }
+            // у папки меняются пути всех вложенных - порядок по пути пересчитать целиком (лениво), у файла - переставить одну запись
+            if (IsDir(i)) _byNameOrder = _bySizeOrder = _byModOrder = _byPathOrder = null;
+            else if (_byNameOrder is not null) { RemoveOrdered(i); InsertOrdered(i); }
         }
     }
 
