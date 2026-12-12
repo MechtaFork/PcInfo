@@ -103,8 +103,9 @@ public class Stage10bLaws
         Assert.Equal(spec.Columns.Count + 1, t.Headers.Count);
         // знаков меньше у больших чисел
         Assert.Equal(Units.Number(3.52, 2, Lang.Ru), BenchTables.Format(3.52e9, CellUnit.GBps, Lang.Ru));
-        Assert.Equal(Units.Number(35.2, 1, Lang.Ru), BenchTables.Format(35.2e9, CellUnit.GBps, Lang.Ru));
-        Assert.Equal(Units.Number(352, 0, Lang.Ru), BenchTables.Format(352e9, CellUnit.GBps, Lang.Ru));
+        // 12.12 q3: на круглых 35,2 и 352 мутант «всегда 2 знака» выживал (лишние нули Units.Number не пишет) - берём некруглые
+        Assert.Equal("35,3", BenchTables.Format(35.27e9, CellUnit.GBps, Lang.Ru));
+        Assert.Equal("352", BenchTables.Format(352.46e9, CellUnit.GBps, Lang.Ru));
         Assert.Equal(BenchTables.Dash, BenchTables.Format(double.NaN, CellUnit.Fps, Lang.Ru));
     }
 
