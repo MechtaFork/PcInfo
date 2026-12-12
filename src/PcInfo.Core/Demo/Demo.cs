@@ -431,9 +431,11 @@ public static class DemoBench
         foreach (var (id, m) in tests) list.Add(new(id, old, Scale(m, 0.97)));
         var full = new Dictionary<string, double>();
         foreach (var (_, m) in tests) foreach (var (k, v) in m) full[k] = v;
-        list.Add(new(PcInfo.Core.Bench.ScoreCard.FullId, old.AddMinutes(10), PcInfo.Core.Bench.Points.Derive(Scale(full, 0.97))));
+        var oldFull = PcInfo.Core.Bench.Points.Derive(Scale(full, 0.97));
+        list.Add(new(PcInfo.Core.Bench.ScoreCard.FullId, old.AddMinutes(10), oldFull, oldFull["pts.total"]));
         foreach (var (id, m) in tests) list.Add(new(id, now, m));
-        list.Add(new(PcInfo.Core.Bench.ScoreCard.FullId, now.AddMinutes(10), PcInfo.Core.Bench.Points.Derive(full)));
+        var newFull = PcInfo.Core.Bench.Points.Derive(full);
+        list.Add(new(PcInfo.Core.Bench.ScoreCard.FullId, now.AddMinutes(10), newFull, newFull["pts.total"]));
         return list;
     }
 }

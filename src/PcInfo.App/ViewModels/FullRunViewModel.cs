@@ -299,16 +299,17 @@ public sealed partial class HistoryViewModel : ObservableObject
     public static string MetricLabel(string key, Lang lang)
     {
         var t = Strings.T("Metric." + key, lang);
-        return t.StartsWith("Metric.", StringComparison.Ordinal) ? key : t;
+        return !t.StartsWith("Metric.", StringComparison.Ordinal) ? t : BenchTables.MetricLabel(key, lang) ?? key;
     }
 
     private static string Summary(BenchRecord r, Lang lang) =>
-        r.Score is { } s ? Strings.F("Hist.Score", lang, Units.Number(s, 0, lang))
+        r.Score is { } s ? Strings.F("Hist.Score", lang, Units.Grouped(s, lang))
         : string.Join(" · ", r.Metrics.Take(2).Select(kv => MetricLabel(kv.Key, lang) + " " + FormatMetric(kv.Key, kv.Value, lang)));
 
     /// <summary>Число метрики по её смыслу: скорости памяти и диска - «ГБ/с», задержки - «нс», остальное - числом.</summary>
     public static string FormatMetric(string key, double v, Lang lang)
     {
+        if (Strings.T("Metric." + key, lang).StartsWith("Metric.", StringComparison.Ordinal) && BenchTables.MetricValue(key, v, lang) is { } tv) return tv;
         if ((key.StartsWith("mem.", StringComparison.Ordinal) || key.StartsWith("disk.", StringComparison.Ordinal))
             && (key.EndsWith(".read", StringComparison.Ordinal) || key.EndsWith(".write", StringComparison.Ordinal) || key.EndsWith(".copy", StringComparison.Ordinal)))
             return Units.Rate(v, lang);

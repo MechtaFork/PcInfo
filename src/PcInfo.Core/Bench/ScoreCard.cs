@@ -40,14 +40,14 @@ public static class ScoreCard
         {
             double? v = m.TryGetValue(key, out var x) ? x : null;
             double? pv = p is not null && p.TryGetValue(key, out var y) ? y : null;
-            bars.Add(new PartBar(key, Strings.T(name, lang), v is { } a ? Units.Number(a, 0, lang) : Strings.T("Ov.NoData", lang),
-                v is { } b ? Math.Clamp(b / total, 0, 1) : 0, pv is { } c ? Units.Number(c, 0, lang) : null));
+            bars.Add(new PartBar(key, Strings.T(name, lang), v is { } a ? Units.Grouped(a, lang) : Strings.T("Ov.NoData", lang),
+                v is { } b ? Math.Clamp(b / total, 0, 1) : 0, pv is { } c ? Units.Grouped(c, lang) : null));
         }
         string? prevLine = null;
         if (prev is not null && p!.TryGetValue("pts.total", out var pt) && pt > 0)
             prevLine = Strings.F("Card.PrevLine", lang, prev.When.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture),
-                Units.Number(pt, 0, lang), Change(pt, total, lang));
-        return new ScoreCardData(Units.Number(total, 0, lang), prevLine, bars, latest.TestId == QuickId,
+                Units.Grouped(pt, lang), Change(pt, total, lang));
+        return new ScoreCardData(Units.Grouped(total, lang), prevLine, bars, latest.TestId == QuickId,
             latest.When.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture));
     }
 

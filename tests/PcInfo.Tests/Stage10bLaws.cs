@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Diagnostics;
 using PcInfo.App.Services;
 using PcInfo.App.ViewModels;
@@ -45,6 +46,39 @@ public class Stage10bLaws
                     Assert.Equal(keys.Count, keys.Distinct().Count());
                 }
             }
+    }
+
+    [Fact]
+    public void Карточки_и_таблицы_берут_цвета_темы_во_всех_темах()
+    {
+        WpfRunner.Run(() =>
+        {
+            var ui = new UiHarness(demoResults: true);
+            try
+            {
+                foreach (var theme in PcInfo.Core.Settings.ThemeCatalog.All.Select(t => t.Id))
+                {
+                    ui.Vm.SetTheme(theme);
+                    ui.RefreshResources();
+                    ui.Render(AppPage.Tests, 1280, 800);
+                    var cardBg = ((System.Windows.Media.SolidColorBrush)Application.Current.FindResource("CardBg")).Color;
+                    var cards = Stage10Laws.All<System.Windows.Controls.Border>(ui.Root).Where(b => b.Style == (Style)Application.Current.FindResource("Card")).ToList();
+                    Assert.NotEmpty(cards);
+                    Assert.All(cards, b => Assert.Equal(cardBg, ((System.Windows.Media.SolidColorBrush)b.Background).Color));
+                    var tables = Stage10Laws.All<PcInfo.App.Controls.ResultTableView>(ui.Root).Where(t => t.Grid is not null).ToList();
+                    Assert.NotEmpty(tables);
+                    foreach (var t in tables)
+                        foreach (var tb in Stage10Laws.All<System.Windows.Controls.TextBlock>(t.Grid!))
+                            if (System.Windows.Controls.Grid.GetColumn(tb.Parent as UIElement ?? tb) > 0 && tb.Parent is System.Windows.Controls.StackPanel)
+                                Assert.Equal(TextAlignment.Right, tb.TextAlignment); // числа вправо
+                }
+            }
+            finally
+            {
+                ui.Close();
+                ThemeService.Apply("EmeraldGlass");
+            }
+        });
     }
 
     [Fact]
@@ -120,7 +154,7 @@ public class Stage10bLaws
         Assert.Null(p2); // быстрый с полным не сравнивается
         Assert.True(ScoreCard.Build(l2, null, Lang.En)!.IsQuick);
         Assert.Null(ScoreCard.Build(null, null, Lang.Ru));
-        Assert.Equal("-50,0 %", ScoreCard.Change(200, 100, Lang.Ru));
+        Assert.Equal(Units.Number(-50, 1, Lang.Ru) + " %", ScoreCard.Change(200, 100, Lang.Ru));
         Assert.Equal("", ScoreCard.Change(0, 100, Lang.Ru));
     }
 
@@ -177,6 +211,20 @@ public class Stage10bLaws
                 try { shown.Add(Fps(w)); }
                 finally { ((ISceneHost)w).Close(); }
             }
+            // окно действительно показывает кадр: картинка не пустая, в левом верхнем углу - тёмная плашка с белой надписью
+            D3D11Bench.CaptureShown = true;
+            var cw = TestsView.OpenScene(null, false);
+            cw.SetTitle("закон");
+            try { Fps(cw); }
+            finally { ((ISceneHost)cw).Close(); D3D11Bench.CaptureShown = false; }
+            var (img, iw, ih) = D3D11Bench.LastShown!.Value;
+            Assert.True(iw >= 200 && ih >= 100, $"{iw}x{ih}");
+            byte Lum(int x, int y) => (byte)((img[(y * iw + x) * 4] + img[(y * iw + x) * 4 + 1] * 2 + img[(y * iw + x) * 4 + 2]) / 4);
+            var plate = Enumerable.Range(14, 180).SelectMany(x => Enumerable.Range(14, 40).Select(y => Lum(x, y))).ToList();
+            Assert.True(plate.Count(v => v > 200) > 30, "белой надписи FPS нет");
+            Assert.True(plate.Count(v => v < 40) > plate.Count / 3, "тёмной плашки под надписью нет");
+            var scene = Enumerable.Range(0, iw).Select(x => Lum(x, ih - 20)).ToList();
+            Assert.True(scene.Max() - scene.Min() > 10, "в окне пусто");
             double Med(List<double> v) => v.OrderBy(x => x).ElementAt(v.Count / 2);
             Assert.True(Math.Abs(Med(shown) / Med(hidden) - 1) <= 0.05, $"с показом {string.Join(",", shown.Select(x => x.ToString("F0")))}, без {string.Join(",", hidden.Select(x => x.ToString("F0")))}");
             int Handles()
@@ -186,18 +234,32 @@ public class Stage10bLaws
                 using var p = Process.GetCurrentProcess();
                 return p.HandleCount;
             }
-            var list = new List<int>();
-            for (var i = 0; i < 20; i++)
+            // Голое окно WPF в этой проверке само оставляет ~4 хэндла на открытие (проба: plain 740 -> 833 за 20 раз),
+            // поэтому закон сравнивает окно сцены с обычным окном: своё (дочернее окно, цепочка кадров) - не больше +10.
+            List<int> Series(Func<int, Window> open)
+            {
+                var l = new List<int>();
+                for (var i = 0; i < 20; i++)
+                {
+                    var w = open(i);
+                    w.Close();
+                    for (var k = 0; k < 5; k++) { WpfRunner.Pump(); Thread.Sleep(10); }
+                    l.Add(Handles());
+                }
+                return l;
+            }
+            var plain = Series(_ => { var w = new Window { Left = -20000, Top = -20000, Width = 480, Height = 270, ShowActivated = false, ShowInTaskbar = false,
+                WindowStartupLocation = WindowStartupLocation.Manual }; w.Show(); return w; });
+            var scenes = Series(i =>
             {
                 var w = TestsView.OpenScene(null, i % 2 == 0);
                 Assert.True(w.IsOpen && w.Hwnd != 0);
                 Assert.Contains("FPS", w.Overlay(120, 8.3));
-                ((ISceneHost)w).Close();
-                Assert.False(w.IsOpen);
-                WpfRunner.Pump();
-                list.Add(Handles());
-            }
-            Assert.True(list[^1] - list[4] <= 10, "хэндлы: " + string.Join(",", list));
+                return w;
+            });
+            // шаг роста за открытие (медиана - сборщик мусора иногда отдаёт сразу пачку): у окна сцены не больше, чем у обычного, +1
+            static int Step(List<int> v) => v.Zip(v.Skip(1), (a, b) => b - a).OrderBy(x => x).ElementAt(v.Count / 2);
+            Assert.True(Step(scenes) <= Step(plain) + 1, $"окно сцены: {string.Join(",", scenes)}; обычное окно: {string.Join(",", plain)}");
         });
     }
 

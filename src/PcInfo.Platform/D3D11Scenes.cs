@@ -286,6 +286,12 @@ public sealed partial class D3D11Bench
         }
         """;
 
+    /// <summary>Для законов: копировать показанный в окне кадр (с надписью) в <see cref="LastShown"/>.</summary>
+    public static bool CaptureShown { get; set; }
+
+    /// <summary>Последний кадр, показанный в окне сцены (BGRA, ширина, высота) - закон «сцену видно, FPS поверх».</summary>
+    public static (byte[] Bgra, int Width, int Height)? LastShown { get; private set; }
+
     private const int PartBase = 2_500_000, CubeGrid = 170;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -401,6 +407,7 @@ public sealed partial class D3D11Bench
                 t.FillRoundedRectangle(new RoundedRectangle(new System.Drawing.RectangleF(12, 12, 420, 14 + lines * 27), 8, 8), _bg!);
                 t.DrawText(text, _font, new Rect(24, 18, 400, lines * 27 + 4), _fg!);
                 t.EndDraw();
+                if (CaptureShown) Capture();
                 _swap!.Present(0, PresentFlags.None);
                 Presents++;
                 return true;
@@ -410,6 +417,22 @@ public sealed partial class D3D11Bench
                 Broken = true;
                 return false;
             }
+        }
+
+        private unsafe void Capture()
+        {
+            using var back = _swap!.GetBuffer<ID3D11Texture2D>(0);
+            using var staging = _dev.D.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm, _w, _h, 1, 1, BindFlags.None, ResourceUsage.Staging, CpuAccessFlags.Read));
+            _dev.C.CopyResource(staging, back);
+            var map = _dev.C.Map(staging, 0, MapMode.Read);
+            try
+            {
+                var img = new byte[_w * _h * 4];
+                for (var y = 0; y < _h; y++)
+                    new ReadOnlySpan<byte>((byte*)map.DataPointer + y * map.RowPitch, (int)_w * 4).CopyTo(img.AsSpan((int)(y * _w * 4)));
+                LastShown = (img, (int)_w, (int)_h);
+            }
+            finally { _dev.C.Unmap(staging, 0); }
         }
 
         public void Dispose()

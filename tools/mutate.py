@@ -57,7 +57,7 @@ MUTANTS = [
     (CORE + "Settings/AppSettings.cs", "double.IsFinite(v) ? Math.Clamp(Math.Round(v), Min, Max) : fallback;", "double.IsFinite(v) ? Math.Round(v) : fallback;", "SettingsLaws", "порог без пределов"),
     (CORE + "Hardware/InfoSections.cs", "if (g.Count == 0 && notes.Count == 0) notes.Add(Strings.T(\"Note.Nothing\", lang));", "", "HardwareLaws", "пустой раздел без пометки"),
     ("src/PcInfo.App/MainWindow.xaml.cs", "AdminText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;\n        ThemeName.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;", "", "ViewLaws", "кнопки заголовка на названии в узком окне"),
-    ("src/PcInfo.App/Resources/Styles.xaml", '<Setter Property="Background" Value="{DynamicResource CardBg}"/>', '<Setter Property="Background" Value="{DynamicResource GlassBg}"/>', "ViewLaws", "серая карточка светлой темы"),
+    ("src/PcInfo.App/Resources/Styles.xaml", '<Setter Property="Background" Value="{DynamicResource CardBg}"/>', '<Setter Property="Background" Value="{DynamicResource GlassBg}"/>', "ViewLaws|Stage10bLaws", "серая карточка светлой темы"),
     # Ревью 30.10 и замечания Алексея 25.10
     (CORE + "Sensors/SensorFrame.cs", "SensorKind.Clock or SensorKind.Power => !isAdmin,", "SensorKind.Clock => !isAdmin,", "SensorFrameLaws", "мощность 0 без прав как число"),
     (CORE + "Sensors/SensorFrame.cs", "for (var k = 2; !seen.Add(id); k++) id = r.Id + \"~\" + k;", "seen.Add(id);", "SensorFrameLaws", "одинаковые коды датчиков"),
@@ -96,7 +96,7 @@ MUTANTS = [
     ("src/PcInfo.App/Resources/ThemeExtras/TermAmber.xaml", '<Visibility x:Key="Brackets">Visible</Visibility>', '<Visibility x:Key="Brackets">Collapsed</Visibility>', "ViewLaws|ThemeLaws", "терминал без скобок"),
     ("src/PcInfo.App/Resources/Themes/EmeraldGlass.xaml", '<SolidColorBrush x:Key="TextPrimary" Color="#FFE9FFF6"/>', '<SolidColorBrush x:Key="TextPrimary" Color="#FF04140F"/>', "ViewLaws", "текст цветом фона"),
     ("src/PcInfo.App/Resources/Themes/BrandDark.xaml", "<FontFamily x:Key=\"UiFont\">/PcInfo;component/Resources/Fonts/#Onest, Segoe UI</FontFamily>", "<FontFamily x:Key=\"UiFont\">Segoe UI</FontFamily>", "ThemeLaws", "шрифт фирменной темы пропал"),
-    ("src/PcInfo.App/Resources/Styles.xaml", '<Border x:Name="Lo" BorderBrush="{DynamicResource BevelLo}" BorderThickness="0,0,1,1"/>\n                        <Border x:Name="Hi2"', '<Border x:Name="Hi2"', "ThemeLaws", "кнопка 95-го без объёма"),
+    ("src/PcInfo.App/Resources/Styles.xaml", '<Border x:Name="Lo" BorderBrush="{DynamicResource BevelLo}" BorderThickness="0,0,1,1"/>\n                        <Border x:Name="Hi2"', '<Border x:Name="Lo" BorderBrush="{DynamicResource BevelLo}" BorderThickness="0"/>\n                        <Border x:Name="Hi2"', "ThemeLaws", "кнопка 95-го без объёма"),
     ("src/PcInfo.App/Resources/Styles.xaml", '<Border Background="{DynamicResource BtnShadow}" CornerRadius="{DynamicResource CtlRadius}" Margin="2,2,-2,-2"/>', "", "ThemeLaws", "кнопка Макинтоша без тени"),
     ("src/PcInfo.App/Resources/Styles.xaml", '<TextBlock Text="[ " Visibility="{DynamicResource Brackets}" VerticalAlignment="Center"/>', "", "ThemeLaws", "кнопка терминала без скобки"),
     # Этап 10 (Алексей 30.10): один тест за раз, срок доходит до теста, графики с нуля

@@ -51,6 +51,10 @@ public static class Units
         return rounded.ToString(fmt, Culture(lang)).PlainSpaces();
     }
 
+    /// <summary>Большое число с разбивкой на тысячи: «849 048» (баллы, IOPS).</summary>
+    public static string Grouped(double value, Lang lang) =>
+        Math.Round(value, MidpointRounding.AwayFromZero).ToString("#,0", Culture(lang)).PlainSpaces();
+
     /// <summary>Частота из МГц: до 1000 - «800 МГц», дальше - «3,6 ГГц» (два знака, если нужны).</summary>
     public static string Mhz(int? mhz, Lang lang)
     {

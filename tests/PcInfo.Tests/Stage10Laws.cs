@@ -51,6 +51,14 @@ public class Stage10Laws
                         var want = key == "0" ? (TimeSpan?)null : TimeSpan.FromMinutes(int.Parse(key));
                         var got = group == "stresstime" ? ui.Vm.Stress.SelectedDuration : ui.Vm.Gpu.SelectedDuration;
                         Assert.Equal(want, got);
+                        if (group == "stresstime")
+                        {
+                            // и до самого стресса: сессия идёт ровно выбранный срок (было: 5 мин в кнопке, 120 с в тесте)
+                            ui.Vm.Stress.Threads = 1;
+                            ui.Vm.Stress.Start();
+                            try { Assert.Equal(want, ui.Vm.Stress.Session!.Duration); }
+                            finally { ui.Vm.Stress.Stop(); }
+                        }
                         Assert.Single(chips, c => ((ChoiceOption)c.DataContext).IsChecked);
                     }
                 }

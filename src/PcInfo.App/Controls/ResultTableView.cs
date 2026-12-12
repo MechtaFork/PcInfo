@@ -38,6 +38,8 @@ public sealed class ResultTableView : StackPanel
         return t;
     }
 
+    private static double Gap(int cols) => cols > 5 ? 10 : 14;
+
     private void Rebuild()
     {
         Children.Clear();
@@ -47,15 +49,16 @@ public sealed class ResultTableView : StackPanel
         Visibility = Visibility.Visible;
         var g = new Grid();
         var cols = t.Headers.Count;
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 90 });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = cols > 5 ? 70 : 90 });
         for (var i = 1; i < cols; i++) g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         for (var c = 0; c < cols; c++)
         {
             var h = Text(t.Headers[c], "Label", c > 0, false);
             h.FontWeight = FontWeights.SemiBold;
-            h.MaxWidth = c == 0 ? double.PositiveInfinity : 118;
-            h.Margin = new Thickness(c == 0 ? 0 : 14, 0, 0, 4);
+            // много колонок - заголовки уже и переносятся в 2-3 строки: таблица влезает в узкое окно (закон «не за краем»)
+            h.MaxWidth = c == 0 ? double.PositiveInfinity : cols > 5 ? 76 : 118;
+            h.Margin = new Thickness(c == 0 ? 0 : Gap(cols), 0, 0, 4);
             h.VerticalAlignment = VerticalAlignment.Bottom;
             Grid.SetColumn(h, c);
             g.Children.Add(h);
@@ -72,7 +75,7 @@ public sealed class ResultTableView : StackPanel
             for (var c = 0; c < cols && c < row.Count; c++)
             {
                 var cell = row[c];
-                var panel = new StackPanel { Margin = new Thickness(c == 0 ? 0 : 14, 3, 0, 3), HorizontalAlignment = c == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right };
+                var panel = new StackPanel { Margin = new Thickness(c == 0 ? 0 : Gap(cols), 3, 0, 3), HorizontalAlignment = c == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right };
                 panel.Children.Add(Text(cell.Text, c == 0 ? "Label" : "Value", c > 0, t.PrevOnly));
                 if (cell.Prev is { } p)
                 {

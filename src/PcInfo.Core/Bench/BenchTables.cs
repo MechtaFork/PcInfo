@@ -158,11 +158,13 @@ public static class BenchTables
         if (!double.IsFinite(v)) return Dash;
         var x = Scale(v, u);
         var a = Math.Abs(x);
+        if (u is CellUnit.Points or CellUnit.Iops or CellUnit.Count && a >= 10000) return Units.Grouped(x, lang);
         var digits = u switch
         {
             CellUnit.Points or CellUnit.Count or CellUnit.Iops or CellUnit.Mhz or CellUnit.Watts or CellUnit.Gflops => 0,
             CellUnit.Celsius or CellUnit.Percent or CellUnit.Seconds => 1,
             CellUnit.Ms => a < 1 ? 3 : 2,
+            CellUnit.Fps => a < 10 ? 1 : 0,
             _ => a < 10 ? 2 : a < 100 ? 1 : 0,
         };
         return Units.Number(x, digits, lang);
@@ -172,6 +174,28 @@ public static class BenchTables
 
     private static string? Cell(IReadOnlyDictionary<string, double>? m, string? key, CellUnit u, Lang lang) =>
         key is null || m is null ? null : m.TryGetValue(key, out var v) && double.IsFinite(v) ? Format(v, u, lang) : null;
+
+    /// <summary>Подпись метрики по таблицам: «Ночной город, 1080p среднее, кадр/с» (история, сравнение). Нет в таблицах - null.</summary>
+    public static string? MetricLabel(string key, Lang lang)
+    {
+        foreach (var spec in All)
+            foreach (var r in spec.Rows)
+                for (var i = 0; i < r.Keys.Count; i++)
+                    if (r.Keys[i] == key)
+                        return spec.Columns.Count == 1 ? Label(r.Label, lang) + ", " + UnitText(spec.Columns[i].Unit, lang)
+                            : Label(r.Label, lang) + " · " + Header(spec.Columns[i], lang);
+        return null;
+    }
+
+    /// <summary>Число метрики в единицах её колонки (без единицы), null - метрики нет в таблицах.</summary>
+    public static string? MetricValue(string key, double v, Lang lang)
+    {
+        foreach (var spec in All)
+            foreach (var r in spec.Rows)
+                for (var i = 0; i < r.Keys.Count; i++)
+                    if (r.Keys[i] == key) return Format(v, spec.Columns[i].Unit, lang);
+        return null;
+    }
 
     /// <summary>Подпись прошлого прогона: «Прошлый прогон: 12.12.2026 14:30».</summary>
     public static string PrevCaption(DateTime when, Lang lang) =>
@@ -201,7 +225,8 @@ public static class BenchTables
                 var text = Cell(main, key, u, lang);
                 var p = prevOnly ? null : Cell(old, key, u, lang);
                 any |= text is not null;
-                cells.Add(new TableCell(text ?? Dash, p));
+                // колонки без числа у этой строки (сумма у сцен) - пусто, а не прочерк «не замерено»
+                cells.Add(new TableCell(text ?? (key is null ? "" : Dash), p));
             }
             if (any) rows.Add(cells);
         }
