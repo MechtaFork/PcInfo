@@ -296,7 +296,8 @@ public static class Strings
         ["Gpu.Combined"] = ("Совместный стресс (процессор + видеокарта)", "Combined stress (CPU + GPU)"),
         ["Gpu.Stress.Running"] = ("Идёт стресс видеокарты", "GPU stress running"),
         ["Gpu.Stress.CombinedRunning"] = ("Идёт совместный стресс процессора и видеокарты", "Combined CPU and GPU stress running"),
-        ["Gpu.AvgFps"] = ("Средний FPS", "Average FPS"),
+        // Алексей 30.10: «Средний FPS 34» стресса рядом с 7259 FPS сцен - непонятно; подпись говорит, что измерено
+        ["Gpu.AvgFps"] = ("Средний FPS стресса (тяжёлая сцена 2 с умноженной нагрузкой, не сравнивать со сценами 3D)", "Average stress FPS (heavy scene 2 with multiplied load, not comparable to the 3D scenes)"),
         ["Gpu.Chart.Fps"] = ("FPS", "FPS"),
         ["Full.Title"] = ("Полный прогон", "Full run"),
         ["Full.Note"] = ("Все замеры по очереди: стресс процессора 2 мин, счёт процессора, кэш и память, диск, 3D и вычисления видеокарты, стресс видеокарты 2 мин - около 8 минут. Итог - общий балл и баллы частей, как у AnTuTu.", "All measurements in turn: 2 min CPU stress, CPU score, cache and memory, disk, GPU 3D and compute, 2 min GPU stress - about 8 minutes. The result is an overall score and part scores, like AnTuTu."),
