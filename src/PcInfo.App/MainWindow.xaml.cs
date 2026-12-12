@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Media;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using PcInfo.App.Services;
 using PcInfo.App.ViewModels;
@@ -62,7 +63,8 @@ public partial class MainWindow : Window
             vm.Sensors.Start();
             await vm.Hardware.LoadAsync();
         };
-        SourceInitialized += (_, _) => RestorePlacement();
+        SourceInitialized += (_, _) => { RestorePlacement(); RegisterHotkey(_vm.Search.HotkeyOn); };
+        vm.Search.HotkeyChanged += RegisterHotkey;
         Closing += OnClosing;
     }
 
@@ -81,6 +83,7 @@ public partial class MainWindow : Window
         _vm.Tasks.Compact = compact;
         _vm.Folders.Compact = compact;
         FoldersPage.ApplyCompact(compact);
+        SearchPage.ApplyCompact(compact);
         TasksPage.ApplyCompact(compact);
         if (compact)
         {
@@ -146,6 +149,7 @@ public partial class MainWindow : Window
         DiskPage.Visibility = _vm.Page == AppPage.Disk ? Visibility.Visible : Visibility.Collapsed;
         TasksPage.Visibility = _vm.Page == AppPage.Tasks ? Visibility.Visible : Visibility.Collapsed;
         FoldersPage.Visibility = _vm.Page == AppPage.Folders ? Visibility.Visible : Visibility.Collapsed;
+        SearchPage.Visibility = _vm.Page == AppPage.Search ? Visibility.Visible : Visibility.Collapsed;
         TestsPage.Visibility = _vm.Page == AppPage.Tests ? Visibility.Visible : Visibility.Collapsed;
         ReportPage.Visibility = _vm.Page == AppPage.Report ? Visibility.Visible : Visibility.Collapsed;
         RefreshButton.Visibility = _vm.Page is AppPage.Hardware or AppPage.Ports ? Visibility.Visible : Visibility.Collapsed;
@@ -158,6 +162,7 @@ public partial class MainWindow : Window
             AppPage.Disk => NavDisk,
             AppPage.Tasks => NavTasks,
             AppPage.Folders => NavFolders,
+            AppPage.Search => NavSearch,
             AppPage.Tests => NavTests,
             AppPage.Report => NavReport,
             _ => NavHardware,
@@ -223,12 +228,14 @@ public partial class MainWindow : Window
         }
         if (key == Key.F && ctrl && !shift && _vm.Page == AppPage.Tasks) { TasksPage.FocusSearch(); return true; }
         if (key == Key.F && ctrl && !shift && _vm.Page == AppPage.Folders) { FoldersPage.FocusSearch(); return true; }
+        if (key == Key.F && ctrl && !shift && _vm.Page == AppPage.Search) { SearchPage.FocusSearch(); return true; }
         if (key == Key.F1 && mods == ModifierKeys.None) { _vm.ToggleHelp(); return true; }
         if (key == Key.Escape && _vm.HelpOpen) { _vm.HelpOpen = false; return true; }
         if (key == Key.F5 && mods == ModifierKeys.None)
         {
             if (_vm.Page == AppPage.Disk) { if (!_vm.Disk.IsBusy) _ = _vm.Disk.ScanAsync(); }
             else if (_vm.Page == AppPage.Folders) _ = _vm.Folders.LoadAsync();
+            else if (_vm.Page == AppPage.Search) { if (!_vm.Search.Busy) _ = _vm.Search.BuildAsync(); }
             else if (_vm.Page == AppPage.Tasks) _vm.Tasks.Refresh();
             else if (_vm.RefreshCommand.CanExecute(null)) _vm.RefreshCommand.Execute(null);
             return true;
@@ -265,6 +272,50 @@ public partial class MainWindow : Window
         {
             _vm.ShowToast(Strings.T("Admin.Restart.Failed", Loc.Instance.Lang));
         }
+    }
+
+    // ---- горячая клавиша вызова поиска (Ctrl+Alt+F), пока программа открыта ----
+
+    private const int HotkeyId = 0x5043; // «PC»
+    private HwndSource? _hwndSource;
+    private bool _hotkeyOn;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool RegisterHotKey(IntPtr hwnd, int id, uint mods, uint vk);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool UnregisterHotKey(IntPtr hwnd, int id);
+
+    private void RegisterHotkey(bool on)
+    {
+        if (_smoke) return;
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        if (_hotkeyOn) { UnregisterHotKey(hwnd, HotkeyId); _hotkeyOn = false; }
+        if (!on) return;
+        _hwndSource ??= HwndSource.FromHwnd(hwnd);
+        _hwndSource?.RemoveHook(HotkeyHook);
+        _hwndSource?.AddHook(HotkeyHook);
+        // MOD_ALT 1 | MOD_CONTROL 2 | MOD_NOREPEAT 0x4000; занята другой программой - просто не работает
+        _hotkeyOn = RegisterHotKey(hwnd, HotkeyId, 0x0001 | 0x0002 | 0x4000, 0x46);
+    }
+
+    private IntPtr HotkeyHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg != 0x0312 /* WM_HOTKEY */ || wParam.ToInt32() != HotkeyId) return IntPtr.Zero;
+        handled = true;
+        ShowSearch();
+        return IntPtr.Zero;
+    }
+
+    /// <summary>Вызов окна поиска: развернуть, наверх, страница «Поиск файлов», курсор в поле.</summary>
+    public void ShowSearch()
+    {
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        _vm.Page = AppPage.Search;
+        ShowPage();
+        Dispatcher.BeginInvoke(SearchPage.FocusSearch, DispatcherPriority.Input);
     }
 
     private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -305,6 +356,9 @@ public partial class MainWindow : Window
     public void Detach()
     {
         Loc.Instance.Changed -= Relabel;
+        _vm.Search.HotkeyChanged -= RegisterHotkey;
+        if (_hotkeyOn) { UnregisterHotKey(new WindowInteropHelper(this).Handle, HotkeyId); _hotkeyOn = false; }
+        _hwndSource?.RemoveHook(HotkeyHook);
         _vm.PropertyChanged -= OnVmChanged;
         _vm.Tasks.PropertyChanged -= OnTasksChanged;
         _toastTimer.Stop();
@@ -317,6 +371,7 @@ public partial class MainWindow : Window
     public void RunSmokeAndExit()
     {
         _smoke = true;
+        _vm.Search.AutoIndex = false; // проверка запуска не строит индекс дисков и не следит за ними
         var deadline = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
         deadline.Tick += (_, _) => Application.Current.Shutdown(2);
         deadline.Start();

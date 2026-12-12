@@ -28,6 +28,8 @@ public static class RealServices
                 Recycler = new ShellRecycler(), RecycleBinSize = ShellRecycler.RecycleBinSize,
                 DiskCacheDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PcInfo", "diskscan"),
                 Tasks = new TaskSource(), ProcControl = new ProcessControl(), TaskActions = new TaskActions(exePath),
-                ShellBags = new ShellBagSource(), BagCleaner = new ShellBagCleaner() };
+                ShellBags = new ShellBagSource(), BagCleaner = new ShellBagCleaner(),
+                SearchDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PcInfo", "search"), SearchWatch = true,
+                ShellOpen = ShellOps.Open, ShellSelect = ShellOps.Select, ShellMenu = ShellOps.ContextMenu, ShellProperties = ShellOps.Properties };
     }
 }

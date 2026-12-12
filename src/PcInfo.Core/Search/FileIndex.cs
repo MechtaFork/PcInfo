@@ -6,7 +6,7 @@ namespace PcInfo.Core.Search;
 public readonly record struct IndexEntry(string Name, bool IsDir, long Size, DateTime ModifiedUtc, DateTime CreatedUtc, DateTime AccessedUtc, FileAttributes Attributes);
 
 /// <summary>Сортировка результатов поиска.</summary>
-public enum SearchSort { Name, Path, Size, Modified }
+public enum SearchSort { Name, Path, Size, Modified, Created }
 
 /// <summary>
 /// Индекс имён файлов (этап 14, «как Everything»): плоские массивы (имя, родитель, размер, времена, атрибуты), имена в
@@ -25,7 +25,8 @@ public sealed class FileIndex
     private readonly List<bool> _deleted = new();
     private readonly List<int> _kids = new();
     private readonly Dictionary<(int, string), int> _byName = new(new KeyComparer());
-    private int[]? _byNameOrder, _byPathOrder, _bySizeOrder, _byModOrder;
+    private readonly int[]?[] _orders = new int[]?[5];
+    private static readonly SearchSort[] AllSorts = { SearchSort.Name, SearchSort.Path, SearchSort.Size, SearchSort.Modified, SearchSort.Created };
     private readonly object _gate = new();
 
     private sealed class KeyComparer : IEqualityComparer<(int, string)>
@@ -87,9 +88,7 @@ public sealed class FileIndex
         {
             if (_byName.TryGetValue((parent, e.Name), out var old) && !_deleted[old])
             {
-                _size[old] = e.Size;
-                _mod[old] = e.ModifiedUtc.Ticks;
-                _attr[old] = (int)e.Attributes | (e.IsDir ? (int)FileAttributes.Directory : 0);
+                Update(old, e);
                 return old;
             }
             var i = _names.Count;
@@ -107,9 +106,28 @@ public sealed class FileIndex
             _byName[(parent, e.Name)] = i;
             Count++;
             if (e.IsDir) Folders++;
-            if (_byNameOrder is not null) InsertOrdered(i);
+            InsertOrdered(i, AllSorts);
             if (parent < 0) Roots.Add(e.Name);
             return i;
+        }
+    }
+
+    /// <summary>Обновить размер, времена и атрибуты записи (файл изменили): она переставляется в порядках размера и дат.</summary>
+    public void Update(int i, IndexEntry e)
+    {
+        lock (_gate)
+        {
+            var attr = (int)e.Attributes | (e.IsDir ? (int)FileAttributes.Directory : 0);
+            if (_size[i] == e.Size && _mod[i] == e.ModifiedUtc.Ticks && _cre[i] == e.CreatedUtc.Ticks && _attr[i] == attr) { _acc[i] = e.AccessedUtc.Ticks; return; }
+            var moved = new[] { SearchSort.Size, SearchSort.Modified, SearchSort.Created };
+            RemoveOrdered(i, moved);
+            _size[i] = e.Size;
+            _mod[i] = e.ModifiedUtc.Ticks;
+            _cre[i] = e.CreatedUtc.Ticks;
+            _acc[i] = e.AccessedUtc.Ticks;
+            if (((_attr[i] ^ attr) & (int)FileAttributes.Directory) != 0) Folders += (attr & (int)FileAttributes.Directory) != 0 ? 1 : -1;
+            _attr[i] = attr;
+            InsertOrdered(i, moved);
         }
     }
 
@@ -123,6 +141,7 @@ public sealed class FileIndex
         foreach (var r in Roots)
         {
             if (!path.StartsWith(r, StringComparison.OrdinalIgnoreCase)) continue;
+            if (path.Length > r.Length && !r.EndsWith('\\') && path[r.Length] != '\\') continue; // корень «D:\x» - не для «D:\xy»
             var cur = Find(-1, r);
             if (cur < 0) continue;
             var rest = path[r.Length..].Trim('\\');
@@ -144,13 +163,15 @@ public sealed class FileIndex
         {
             if (i < 0 || _deleted[i]) return 0;
             var n = 0;
-            var stack = new Stack<int>();
-            stack.Push(i);
             var all = new HashSet<int> { i };
             // дети - по родителю (обход всех записей: удаление папки - редкость)
             if (IsDir(i))
                 for (var k = 0; k < _names.Count; k++)
                     if (!_deleted[k] && Under(k, i)) all.Add(k);
+            if (all.Count <= 8) foreach (var k in all) RemoveOrdered(k, AllSorts);
+            else
+                for (var o = 0; o < _orders.Length; o++)
+                    if (_orders[o] is { } arr) _orders[o] = Array.FindAll(arr, x => !all.Contains(x)); // много сразу - один проход
             foreach (var k in all)
             {
                 _deleted[k] = true;
@@ -180,8 +201,10 @@ public sealed class FileIndex
             _lower[i] = newName.ToLowerInvariant();
             _byName[(_parent[i], newName)] = i;
             // у папки меняются пути всех вложенных - порядок по пути пересчитать целиком (лениво), у файла - переставить одну запись
-            if (IsDir(i)) _byNameOrder = _bySizeOrder = _byModOrder = _byPathOrder = null;
-            else if (_byNameOrder is not null) { RemoveOrdered(i); InsertOrdered(i); }
+            var moved = IsDir(i) ? new[] { SearchSort.Name } : new[] { SearchSort.Name, SearchSort.Path };
+            RemoveOrderedStale(i, moved);
+            if (IsDir(i)) _orders[(int)SearchSort.Path] = null;
+            InsertOrdered(i, moved);
         }
     }
 
@@ -194,49 +217,50 @@ public sealed class FileIndex
             SearchSort.Name => string.CompareOrdinal(_lower[a], _lower[b]),
             SearchSort.Size => _size[a].CompareTo(_size[b]),
             SearchSort.Modified => _mod[a].CompareTo(_mod[b]),
+            SearchSort.Created => _cre[a].CompareTo(_cre[b]),
             _ => string.Compare(Path(a), Path(b), StringComparison.OrdinalIgnoreCase),
         };
         return c != 0 ? c : a.CompareTo(b); // равные - по номеру: устойчиво
     }
 
-    /// <summary>Посчитать порядки сортировки (после сборки индекса; дальше живые изменения вставляются в них).</summary>
+    /// <summary>Посчитать все порядки сортировки (после сборки индекса; дальше живые изменения вставляются в них).</summary>
     public void BuildOrders()
     {
         lock (_gate)
-        {
-            var n = _names.Count;
-            int[] Ord(SearchSort s)
-            {
-                var a = Enumerable.Range(0, n).ToArray();
-                if (s == SearchSort.Path)
-                {
-                    var paths = new string[n];
-                    for (var i = 0; i < n; i++) paths[i] = Path(i);
-                    Array.Sort(a, (x, y) => { var c = string.Compare(paths[x], paths[y], StringComparison.OrdinalIgnoreCase); return c != 0 ? c : x.CompareTo(y); });
-                }
-                else Array.Sort(a, (x, y) => Compare(s, x, y));
-                return a;
-            }
-            _byNameOrder = Ord(SearchSort.Name);
-            _bySizeOrder = Ord(SearchSort.Size);
-            _byModOrder = Ord(SearchSort.Modified);
-            _byPathOrder = Ord(SearchSort.Path);
-        }
+            foreach (var s in AllSorts) _orders[(int)s] = Build(s);
     }
 
+    private int[] Build(SearchSort s)
+    {
+        var n = _names.Count;
+        var a = Enumerable.Range(0, n).Where(i => !_deleted[i]).ToArray();
+        if (s == SearchSort.Path)
+        {
+            var paths = new string[n];
+            foreach (var i in a) paths[i] = Path(i);
+            Array.Sort(a, (x, y) => { var c = string.Compare(paths[x], paths[y], StringComparison.OrdinalIgnoreCase); return c != 0 ? c : x.CompareTo(y); });
+        }
+        else Array.Sort(a, (x, y) => Compare(s, x, y));
+        return a;
+    }
+
+    /// <summary>Порядок записей для сортировки (живые, без удалённых); не посчитан или сброшен - считается сейчас.</summary>
     public int[] Order(SearchSort s)
     {
-        if (_byNameOrder is null) BuildOrders();
-        return s switch { SearchSort.Name => _byNameOrder!, SearchSort.Size => _bySizeOrder!, SearchSort.Modified => _byModOrder!, _ => _byPathOrder! };
+        lock (_gate) return _orders[(int)s] ??= Build(s);
     }
 
-    private void InsertOrdered(int i)
+    /// <summary>Посчитан ли порядок (для законов: живые изменения не должны сбрасывать лишнее).</summary>
+    public bool HasOrder(SearchSort s) => _orders[(int)s] is not null;
+
+    private void InsertOrdered(int i, SearchSort[] sorts)
     {
-        foreach (var s in new[] { SearchSort.Name, SearchSort.Size, SearchSort.Modified, SearchSort.Path })
+        foreach (var s in sorts)
         {
-            ref var arr = ref OrderRef(s);
+            var arr = _orders[(int)s];
+            if (arr is null) continue;
             var lo = 0;
-            var hi = arr!.Length;
+            var hi = arr.Length;
             while (lo < hi)
             {
                 var mid = (lo + hi) >>> 1;
@@ -246,27 +270,25 @@ public sealed class FileIndex
             Array.Copy(arr, 0, next, 0, lo);
             next[lo] = i;
             Array.Copy(arr, lo, next, lo + 1, arr.Length - lo);
-            arr = next;
+            _orders[(int)s] = next;
         }
     }
 
-    private void RemoveOrdered(int i)
-    {
-        foreach (var s in new[] { SearchSort.Name, SearchSort.Size, SearchSort.Modified, SearchSort.Path })
-        {
-            ref var arr = ref OrderRef(s);
-            arr = arr!.Where(x => x != i).ToArray();
-        }
-    }
+    private void RemoveOrdered(int i, SearchSort[] sorts) => RemoveOrderedStale(i, sorts);
 
-    private ref int[]? OrderRef(SearchSort s)
+    /// <summary>Убрать запись из порядков поиском номера (ключ мог уже измениться - двоичный поиск не годится).</summary>
+    private void RemoveOrderedStale(int i, SearchSort[] sorts)
     {
-        switch (s)
+        foreach (var s in sorts)
         {
-            case SearchSort.Name: return ref _byNameOrder;
-            case SearchSort.Size: return ref _bySizeOrder;
-            case SearchSort.Modified: return ref _byModOrder;
-            default: return ref _byPathOrder;
+            var arr = _orders[(int)s];
+            if (arr is null) continue;
+            var at = Array.IndexOf(arr, i);
+            if (at < 0) continue;
+            var next = new int[arr.Length - 1];
+            Array.Copy(arr, 0, next, 0, at);
+            Array.Copy(arr, at + 1, next, at, arr.Length - at - 1);
+            _orders[(int)s] = next;
         }
     }
 

@@ -49,7 +49,8 @@ public class UiUxLaws
                 Assert.True(t.Length > 80, $"{page}/{lang}: справка короче двух фраз");
                 Assert.NotEqual("Nav." + page, Strings.T("Nav." + page, lang));
             }
-        Assert.Contains("Ctrl+" + Enum.GetValues<AppPage>().Length, Strings.T("Help.Keys", Lang.Ru));
+        var n = Enum.GetValues<AppPage>().Length; // десятая страница - Ctrl+0
+        Assert.Contains(n == 10 ? "Ctrl+0" : "Ctrl+" + n, Strings.T("Help.Keys", Lang.Ru));
     }
 
     [Fact]
@@ -63,7 +64,7 @@ public class UiUxLaws
                 ui.Render(AppPage.Overview, 1280, 800);
                 foreach (var page in Enum.GetValues<AppPage>())
                 {
-                    Assert.True(ui.Window.HandleKey(Key.D1 + (int)page, ModifierKeys.Control));
+                    Assert.True(ui.Window.HandleKey((int)page == 9 ? Key.D0 : Key.D1 + (int)page, ModifierKeys.Control));
                     Assert.Equal(page, ui.Vm.Page);
                     var nav = All<RadioButton>(ui.Root).Single(r => r.GroupName == "nav" && (string)r.Tag == page.ToString());
                     Assert.True(nav.IsChecked);

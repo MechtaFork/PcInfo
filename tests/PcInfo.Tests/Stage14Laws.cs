@@ -44,6 +44,7 @@ public class Stage14Laws
             SearchSort.Name => (a, b) => string.CompareOrdinal(idx.Lower(a), idx.Lower(b)) is var c && c != 0 ? c : a.CompareTo(b),
             SearchSort.Size => (a, b) => idx.Size(a).CompareTo(idx.Size(b)) is var c && c != 0 ? c : a.CompareTo(b),
             SearchSort.Modified => (a, b) => idx.Modified(a).CompareTo(idx.Modified(b)) is var c && c != 0 ? c : a.CompareTo(b),
+            SearchSort.Created => (a, b) => idx.Created(a).CompareTo(idx.Created(b)) is var c && c != 0 ? c : a.CompareTo(b),
             _ => (a, b) => string.Compare(idx.Path(a), idx.Path(b), StringComparison.OrdinalIgnoreCase) is var c && c != 0 ? c : a.CompareTo(b),
         };
         all.Sort(cmp);

@@ -108,6 +108,33 @@ public sealed record AppServices(
         return !d.IsReady || d.DriveType == DriveType.Removable;
     };
 
+    /// <summary>Поиск файлов (этап 14): папка индекса и настроек (null - ничего не сохранять: законы и кадры).</summary>
+    public string? SearchDir { get; init; }
+
+    /// <summary>Обход папок для индекса поиска (в законах - временные папки).</summary>
+    public PcInfo.Core.Search.IEntryWalker SearchWalker { get; init; } = new PcInfo.Core.Search.RealEntryWalker();
+
+    /// <summary>Готовый индекс (кадры и законы вида - демо); null - сохранённый с диска или построить.</summary>
+    public Func<PcInfo.Core.Search.FileIndex?>? SearchIndex { get; init; }
+
+    /// <summary>Следить ли за изменениями файлов (наблюдатель); в кадрах с демо-индексом - нет.</summary>
+    public bool SearchWatch { get; init; }
+
+    /// <summary>Открыть файл или папку программой по умолчанию (в законах - запись вызовов).</summary>
+    public Func<string, bool> ShellOpen { get; init; } = _ => false;
+
+    /// <summary>Открыть папку с выделенным файлом (Проводник /select).</summary>
+    public Func<string, bool> ShellSelect { get; init; } = _ => false;
+
+    /// <summary>Контекстное меню Проводника для пути в точке экрана (окно, путь, x, y); null или false - своё меню.</summary>
+    public Func<IntPtr, string, int, int, bool>? ShellMenu { get; init; }
+
+    /// <summary>Окно «Свойства» Проводника.</summary>
+    public Func<IntPtr, string, bool>? ShellProperties { get; init; }
+
+    /// <summary>Прочитать файл (предпросмотр, поиск по содержимому); нет доступа - null или исключение ввода-вывода.</summary>
+    public Func<string, Stream?> ReadFile { get; init; } = p => new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
     /// <summary>Папка Windows (по ней узнаётся системный диск для предупреждения теста диска).</summary>
     public string SystemFolder { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
 }

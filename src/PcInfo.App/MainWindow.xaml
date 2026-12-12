@@ -136,6 +136,8 @@
                                  Content="{Binding [Nav.Tasks], Source={x:Static s:Loc.Instance}}"/>
                     <RadioButton x:Name="NavFolders" Style="{StaticResource NavButton}" GroupName="nav" Tag="Folders" Checked="OnNav" c:NavIcon.Glyph="&#xE81C;"
                                  Content="{Binding [Nav.Folders], Source={x:Static s:Loc.Instance}}"/>
+                    <RadioButton x:Name="NavSearch" Style="{StaticResource NavButton}" GroupName="nav" Tag="Search" Checked="OnNav" c:NavIcon.Glyph="&#xE721;"
+                                 Content="{Binding [Nav.Search], Source={x:Static s:Loc.Instance}}"/>
                     <RadioButton x:Name="NavTests" Style="{StaticResource NavButton}" GroupName="nav" Tag="Tests" Checked="OnNav" c:NavIcon.Glyph="&#xE945;"
                                  Content="{Binding [Nav.Tests], Source={x:Static s:Loc.Instance}}"/>
                     <RadioButton x:Name="NavReport" Style="{StaticResource NavButton}" GroupName="nav" Tag="Report" Checked="OnNav" c:NavIcon.Glyph="&#xE8A5;"
@@ -171,6 +173,7 @@
                     <v:DiskView x:Name="DiskPage" Grid.Row="1" DataContext="{Binding Disk}" Visibility="Collapsed"/>
                     <v:TasksView x:Name="TasksPage" Grid.Row="1" DataContext="{Binding Tasks}" Visibility="Collapsed"/>
                     <v:FoldersView x:Name="FoldersPage" Grid.Row="1" DataContext="{Binding Folders}" Visibility="Collapsed"/>
+                    <v:SearchView x:Name="SearchPage" Grid.Row="1" DataContext="{Binding Search}" Visibility="Collapsed"/>
                     <v:TestsView x:Name="TestsPage" Grid.Row="1" DataContext="{Binding Tests}" Visibility="Collapsed"/>
                     <v:ReportView x:Name="ReportPage" Grid.Row="1" Visibility="Collapsed"/>
                     <!-- Справка «Как пользоваться» (задание 79): поверх страницы справа, F1 / «?» / Esc -->

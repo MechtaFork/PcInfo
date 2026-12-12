@@ -112,11 +112,12 @@ public class Stage12Laws
             using (var self = Process.GetCurrentProcess())
                 Assert.InRange(items[me].WorkingSet, self.WorkingSet64 / 2, self.WorkingSet64 * 2);
             var control = new ProcessControl();
+            var bPrio = control.GetPriority(b.Id); // 12.12 q3: под Idle-прогоном пустышки наследуют Idle, не Normal
             control.SetPriority(a.Id, ProcPriority.BelowNormal);
             Assert.Equal(ProcPriority.BelowNormal, control.GetPriority(a.Id));
             control.SetPriority(a.Id, ProcPriority.Idle);
             Assert.Equal(ProcPriority.Idle, control.GetPriority(a.Id));
-            Assert.Equal(ProcPriority.Normal, control.GetPriority(b.Id)); // соседний не тронут
+            Assert.Equal(bPrio, control.GetPriority(b.Id)); // соседний не тронут
             control.SetAffinity(a.Id, 1);
             Assert.Equal(1UL, control.GetAffinity(a.Id));
             control.Kill(a.Id);
