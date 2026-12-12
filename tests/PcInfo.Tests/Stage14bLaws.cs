@@ -469,6 +469,7 @@ public class Stage14bLaws
         while (sw.ElapsedMilliseconds < 1500 && vm.Results.Count == 0) Thread.Sleep(20);
         Assert.Equal(1, vm.Results.Count);
         vm.Dispose();
+        Assert.False(vm.Watching); // наблюдатель закрыт вместе с моделью (выживший q5 «наблюдатель живёт после закрытия»)
         var h0 = Handles();
         for (var k = 0; k < 20; k++)
         {
