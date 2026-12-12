@@ -234,3 +234,40 @@ public class Stage13LawsMore2
             }
     }
 }
+
+// «узкое окно - колонки налезают»: узкий вид передаёт Compact модели (колонки строк привязаны к WFolder/WCreated/WAttr
+// модели, заголовки - к виду; без этого строки шире заголовков)
+[Collection("wpf")]
+public class Stage14bLawsMore3
+{
+    [Fact]
+    public void Узкий_вид_поиска_сужает_и_колонки_строк()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "pcinfo-compact-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(Path.Combine(dir, "d"));
+        try
+        {
+            WpfRunner.Run(() =>
+            {
+                var services = UiHarness.Services(Fixtures.Sources("pc-home.json")) with
+                {
+                    SearchDir = Path.Combine(dir, "s"), Recycler = new FakeRecycler(), Drives = () => new[] { Path.Combine(dir, "d") },
+                };
+                var vm = new PcInfo.App.ViewModels.SearchViewModel(services);
+                try
+                {
+                    var view = new PcInfo.App.Views.SearchView { DataContext = vm };
+                    view.ApplyCompact(true);
+                    Assert.True(vm.Compact);
+                    Assert.Equal(0, vm.WFolder.Value);
+                    Assert.Equal(0, vm.WCreated.Value);
+                    view.ApplyCompact(false);
+                    Assert.False(vm.Compact);
+                    Assert.Equal(150, vm.WCreated.Value);
+                }
+                finally { vm.Dispose(); }
+            });
+        }
+        finally { try { Directory.Delete(dir, true); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+    }
+}
