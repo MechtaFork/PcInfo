@@ -11,6 +11,7 @@ namespace PcInfo.App;
 ///   --smoke   проверка запуска: окно за краем экрана (x=-20000), без фокуса и панели задач,
 ///             настройки не читаются и не пишутся; собрать сведения, отрисовать все
 ///             страницы и выйти с кодом 0 (ошибка - 1). Им пользуется закон LaunchLaws.
+///   --task verb arg   одно действие диспетчера задач от администратора (через UAC) и выход.
 /// </summary>
 public partial class App : Application
 {
@@ -19,6 +20,13 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Действие диспетчера задач от администратора (окно «Повторить от администратора» запускает PcInfo через UAC):
+        // выполнить одно действие и выйти, окна нет.
+        if (e.Args.Length >= 3 && e.Args[0] == "--task")
+        {
+            Shutdown(PcInfo.Platform.TaskActions.RunElevated(e.Args[1], e.Args[2]));
+            return;
+        }
         Smoke = e.Args.Contains("--smoke");
         DispatcherUnhandledException += OnUnhandled;
         if (Smoke) SettingsStore.Folder = null;

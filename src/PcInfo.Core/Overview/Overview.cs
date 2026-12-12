@@ -14,6 +14,9 @@ public sealed record NetStat(string Id, string Name, double? RxBps, double? TxBp
 public sealed record SystemStats(long? MemTotal, long? MemFree, IReadOnlyList<DiskStat> Disks, IReadOnlyList<NetStat> Nets)
 {
     public static readonly SystemStats Empty = new(null, null, Array.Empty<DiskStat>(), Array.Empty<NetStat>());
+
+    /// <summary>Подробности как в Диспетчере задач (этап 12): части памяти, движки видеокарты, отклик дисков, адреса.</summary>
+    public PerfExtra? Extra { get; init; }
 }
 
 public interface ISystemStatsSource : IDisposable

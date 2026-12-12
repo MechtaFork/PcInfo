@@ -8,7 +8,7 @@ using PcInfo.Core.Settings;
 
 namespace PcInfo.App.ViewModels;
 
-public enum AppPage { Overview, Hardware, Sensors, Ports, Disk, Tests, Report }
+public enum AppPage { Overview, Hardware, Sensors, Ports, Disk, Tasks, Tests, Report }
 
 /// <summary>Главное окно: страницы, тема, язык, права, отчёт.</summary>
 public sealed partial class MainViewModel : ObservableObject, IDisposable
@@ -28,8 +28,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Hardware = new HardwareViewModel(services);
         Sensors = new SensorsViewModel(services, () => _settings, SaveSettings);
         Overview = new OverviewViewModel(services, Sensors);
+        Overview.Hardware = () => Hardware.Snapshot;
         Ports = new PortsViewModel(services);
         Disk = new DiskViewModel(services);
+        Tasks = new TasksViewModel(services) { ShowPerformance = () => Page = AppPage.Overview };
         Tests = new TestsViewModel(services, () => _settings, SaveSettings);
         BenchHistory = new PcInfo.Core.Bench.BenchHistory(services.BenchHistoryPath);
         Stress = new StressViewModel(services, Sensors, BenchHistory);
@@ -73,6 +75,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Этап 11: место на диске (как WinDirStat), кеш и мусор.</summary>
     public DiskViewModel Disk { get; }
+
+    /// <summary>Этап 12: диспетчер задач.</summary>
+    public TasksViewModel Tasks { get; }
     public TestsViewModel Tests { get; }
     public StressViewModel Stress { get; }
     public PerfViewModel Perf { get; }
@@ -138,6 +143,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (value == AppPage.Ports && !Ports.Loaded) _ = Ports.RefreshAsync();
         if (value == AppPage.Report) RebuildReport();
         if (value == AppPage.Disk && !Disk.HasResult) Disk.LoadCached();
+        Tasks.Active = value == AppPage.Tasks;
         if (value == AppPage.Tests) { History.Refresh(); FullRun.RefreshCard(); }
     }
 
@@ -213,6 +219,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Hardware.Detach();
         Ports.Detach();
         Disk.Dispose();
+        Tasks.Dispose();
         Overview.Dispose();
         Stress.Dispose();
         Gpu.Dispose();

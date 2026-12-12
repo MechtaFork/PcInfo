@@ -32,7 +32,7 @@ internal sealed class UiHarness
     public static AppServices Services(HardwareSources hw, DemoSensorSource? sensors = null) =>
         new(() => hw, () => sensors ?? new DemoSensorSource(5), new DemoPortSource(), new DemoPortSource(), new DemoUsbSource(),
             new FakeBenchFileSystem(), () => false, "PcInfo.exe") { LiveSensors = false, Stats = () => new DemoSystemStats(), Gpu = new FakeGpuBench(), Video = new FakeVideoBench(),
-              Drives = () => new[] { "C:\\", "D:\\" }, Env = _ => null }; // диск: без настоящих мест кеша и Корзины
+              Drives = () => new[] { "C:\\", "D:\\" }, Env = _ => null, Tasks = new DemoTaskSource(), ProcControl = new FakeProcessControl(), TaskActions = new FakeTaskActions() }; // диск: без настоящих мест кеша и Корзины
 
     /// <summary>Собрать окно и наполнить все страницы (вызывать на WPF-потоке).</summary>
     static UiHarness() => PcInfo.App.Views.TestsView.OffscreenScenes = true; // окна сцен - за краем экрана

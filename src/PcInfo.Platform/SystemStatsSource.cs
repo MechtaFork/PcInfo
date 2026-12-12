@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.Net.NetworkInformation;
-using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using PcInfo.Core.Overview;
+using PcInfo.Core.Tasks;
 
 namespace PcInfo.Platform;
 
@@ -13,45 +13,75 @@ namespace PcInfo.Platform;
 /// </summary>
 public sealed class SystemStatsSource : ISystemStatsSource
 {
-    private const uint PdhFmtDouble = 0x00000200, PdhMoreData = 0x800007D2;
-    private IntPtr _query;
-    private IntPtr _idle, _read, _write;
-    private bool _ok;
+    private const string Idle = @"\PhysicalDisk(*)\% Idle Time", Read_ = @"\PhysicalDisk(*)\Disk Read Bytes/sec",
+        Write = @"\PhysicalDisk(*)\Disk Write Bytes/sec", Resp = @"\PhysicalDisk(*)\Avg. Disk sec/Transfer",
+        Modified = @"\Memory\Modified Page List Bytes", FreeZero = @"\Memory\Free & Zero Page List Bytes",
+        StandbyCore = @"\Memory\Standby Cache Core Bytes", StandbyNormal = @"\Memory\Standby Cache Normal Priority Bytes",
+        StandbyReserve = @"\Memory\Standby Cache Reserve Bytes", Engine = @"\GPU Engine(*)\Utilization Percentage",
+        Dedicated = @"\GPU Adapter Memory(*)\Dedicated Usage", Shared = @"\GPU Adapter Memory(*)\Shared Usage";
+    private readonly Pdh _pdh = new(Idle, Read_, Write, Resp, Modified, FreeZero, StandbyCore, StandbyNormal, StandbyReserve, Engine, Dedicated, Shared);
     private readonly Dictionary<string, (long Rx, long Tx)> _net = new();
     private readonly Stopwatch _netClock = new();
-
-    public SystemStatsSource()
-    {
-        try
-        {
-            if (PdhOpenQueryW(null, IntPtr.Zero, out _query) != 0) return;
-            _ok = PdhAddEnglishCounterW(_query, @"\PhysicalDisk(*)\% Idle Time", IntPtr.Zero, out _idle) == 0
-                & PdhAddEnglishCounterW(_query, @"\PhysicalDisk(*)\Disk Read Bytes/sec", IntPtr.Zero, out _read) == 0
-                & PdhAddEnglishCounterW(_query, @"\PhysicalDisk(*)\Disk Write Bytes/sec", IntPtr.Zero, out _write) == 0;
-            if (_ok) PdhCollectQueryData(_query);
-        }
-        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
-        {
-            _ok = false;
-        }
-    }
+    private IReadOnlyDictionary<string, string>? _gpuNames;
 
     public SystemStats Read()
     {
         var mem = MemoryStatus.Read();
-        return new SystemStats(mem?.Total, mem?.Free, Disks(), Nets());
+        var collected = false;
+        try { collected = _pdh.Collect(); }
+        catch { /* счётчики недоступны - без дисков и подробностей */ }
+        var disks = collected ? Disks() : new List<DiskStat>();
+        return new SystemStats(mem?.Total, mem?.Free, disks, Nets()) { Extra = collected ? Extra(mem) : PerfExtra.Empty with { Counts = SystemInfo.Counts() } };
+    }
+
+    private PerfExtra Extra((long Total, long Free)? mem)
+    {
+        try
+        {
+            var perf = SystemInfo.Performance();
+            long? L(double? v) => v is { } x && x >= 0 ? (long)x : null;
+            var standby = L(_pdh.Single(StandbyCore)) + L(_pdh.Single(StandbyNormal)) + L(_pdh.Single(StandbyReserve));
+            var md = new MemoryDetail(mem?.Total, mem?.Free, perf?.Committed, perf?.CommitLimit, perf?.Cached, perf?.Paged, perf?.NonPaged,
+                L(_pdh.Single(Modified)), standby, L(_pdh.Single(FreeZero)), SystemInfo.InstalledBytes(), null);
+            var engines = _pdh.Values(Engine).Select(kv => TaskMath.ParseEngine(kv.Key, kv.Value)).Where(e => e is not null).Select(e => e!).ToList();
+            var ded = _pdh.Values(Dedicated);
+            var sh = _pdh.Values(Shared);
+            var gm = ded.Keys.Union(sh.Keys).Select(k => new GpuAdapterMemory(k.ToLowerInvariant(), (long)ded.GetValueOrDefault(k), (long)sh.GetValueOrDefault(k))).ToList();
+            var resp = new Dictionary<string, double>();
+            foreach (var (name, v) in _pdh.Values(Resp))
+                if (Regex.Match(name, @"^(\d+)") is { Success: true } m) resp[m.Groups[1].Value] = v * 1000;
+            return new PerfExtra(md, SystemInfo.Counts(perf), engines, gm, _gpuNames ??= SystemInfo.GpuNames(), resp, Addresses());
+        }
+        catch { return PerfExtra.Empty; }
+    }
+
+    private static Dictionary<string, string> Addresses()
+    {
+        var res = new Dictionary<string, string>();
+        try
+        {
+            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (nic.OperationalStatus != OperationalStatus.Up) continue;
+                var list = nic.GetIPProperties().UnicastAddresses.Select(a => a.Address)
+                    .Where(a => !System.Net.IPAddress.IsLoopback(a)).OrderBy(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? 0 : 1)
+                    .Select(a => a.ToString()).ToList();
+                if (list.Count > 0) res[nic.Id] = string.Join(", ", list);
+            }
+        }
+        catch { /* сеть недоступна - без адресов */ }
+        return res;
     }
 
     private List<DiskStat> Disks()
     {
         var list = new List<DiskStat>();
-        if (!_ok) return list;
+        if (!_pdh.Ok) return list;
         try
         {
-            if (PdhCollectQueryData(_query) != 0) return list;
-            var idle = Array(_idle);
-            var read = Array(_read);
-            var write = Array(_write);
+            var idle = _pdh.Values(Idle);
+            var read = _pdh.Values(Read_);
+            var write = _pdh.Values(Write);
             foreach (var (name, idleValue) in idle)
             {
                 if (name == "_Total") continue;
@@ -71,8 +101,8 @@ public sealed class SystemStatsSource : ISystemStatsSource
                     catch { /* том недоступен - без места */ }
                 }
                 var label = m.Groups[1].Value + (letters.Count > 0 ? " (" + string.Join(" ", letters.Select(x => x + ":")) + ")" : "");
-                list.Add(new DiskStat(m.Groups[1].Value, label, idleValue is { } i ? Math.Clamp(100 - i, 0, 100) : null, used, total,
-                    read.GetValueOrDefault(name), write.GetValueOrDefault(name)));
+                list.Add(new DiskStat(m.Groups[1].Value, label, Math.Clamp(100 - idleValue, 0, 100), used, total,
+                    read.TryGetValue(name, out var r) ? r : null, write.TryGetValue(name, out var w) ? w : null));
             }
         }
         catch { /* счётчики дисков недоступны - «Обзор» без дисков */ }
@@ -105,52 +135,5 @@ public sealed class SystemStatsSource : ISystemStatsSource
         return list;
     }
 
-    private static Dictionary<string, double?> Array(IntPtr counter)
-    {
-        var result = new Dictionary<string, double?>(StringComparer.OrdinalIgnoreCase);
-        uint size = 0, count = 0;
-        var r = PdhGetFormattedCounterArrayW(counter, PdhFmtDouble, ref size, ref count, IntPtr.Zero);
-        if (r != PdhMoreData || size == 0) return result;
-        var buf = Marshal.AllocHGlobal((int)size);
-        try
-        {
-            if (PdhGetFormattedCounterArrayW(counter, PdhFmtDouble, ref size, ref count, buf) != 0) return result;
-            var itemSize = IntPtr.Size + 16; // szName + PDH_FMT_COUNTERVALUE (CStatus, выравнивание, double)
-            for (var i = 0; i < count; i++)
-            {
-                var item = buf + i * itemSize;
-                var name = Marshal.PtrToStringUni(Marshal.ReadIntPtr(item)) ?? "";
-                var status = (uint)Marshal.ReadInt32(item + IntPtr.Size);
-                var value = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(item + IntPtr.Size + 8));
-                result[name] = status is 0 or 1 && double.IsFinite(value) ? value : null;
-            }
-        }
-        finally { Marshal.FreeHGlobal(buf); }
-        return result;
-    }
-
-    public void Dispose()
-    {
-        if (_query != IntPtr.Zero)
-        {
-            try { PdhCloseQuery(_query); } catch { /* закрытие не должно ронять выход */ }
-            _query = IntPtr.Zero;
-        }
-        _ok = false;
-    }
-
-    [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
-    private static extern uint PdhOpenQueryW(string? dataSource, IntPtr userData, out IntPtr query);
-
-    [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
-    private static extern uint PdhAddEnglishCounterW(IntPtr query, string path, IntPtr userData, out IntPtr counter);
-
-    [DllImport("pdh.dll")]
-    private static extern uint PdhCollectQueryData(IntPtr query);
-
-    [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
-    private static extern uint PdhGetFormattedCounterArrayW(IntPtr counter, uint format, ref uint size, ref uint count, IntPtr items);
-
-    [DllImport("pdh.dll")]
-    private static extern uint PdhCloseQuery(IntPtr query);
+    public void Dispose() => _pdh.Dispose();
 }

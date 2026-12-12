@@ -94,6 +94,44 @@
                         <ProgressBar x:Name="UsedBar" Margin="0,6,0,0" Height="10" Minimum="0" Maximum="1"
                                      Value="{Binding UsedFraction, Mode=OneWay, TargetNullValue=0}"/>
                     </StackPanel>
+                    <!-- Структура памяти, как в Диспетчере задач: используется / изменено / ожидание / свободно -->
+                    <StackPanel x:Name="PartsPanel" Margin="0,12,0,0" Visibility="{Binding HasParts, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Style="{StaticResource Label}" FontWeight="SemiBold" Text="{Binding [Ov.Structure], Source={x:Static s:Loc.Instance}}"/>
+                        <Border Margin="0,6,0,0" Height="14" CornerRadius="3" BorderThickness="1" BorderBrush="{DynamicResource GlassBorderStrong}" ClipToBounds="True">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{Binding PartInUse}"/>
+                                    <ColumnDefinition Width="{Binding PartModified}"/>
+                                    <ColumnDefinition Width="{Binding PartStandby}"/>
+                                    <ColumnDefinition Width="{Binding PartFree}"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Background="{DynamicResource Accent}"/>
+                                <Border Grid.Column="1" Background="{DynamicResource Accent}" Opacity="0.6"/>
+                                <Border Grid.Column="2" Background="{DynamicResource Accent}" Opacity="0.3"/>
+                                <Border Grid.Column="3" Background="Transparent"/>
+                            </Grid>
+                        </Border>
+                        <TextBlock Style="{StaticResource Label}" FontSize="13" Margin="0,4,0,0" Text="{Binding PartsText}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <!-- Движки видеокарты маленькими графиками -->
+                    <StackPanel x:Name="EnginesPanel" Margin="0,12,0,0" Visibility="{Binding HasEngines, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Style="{StaticResource Label}" FontWeight="SemiBold" Text="{Binding [Ov.Engines], Source={x:Static s:Loc.Instance}}"/>
+                        <ItemsControl ItemsSource="{Binding Engines}" Focusable="False" Margin="0,6,0,0">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,12,10">
+                                        <Grid>
+                                            <TextBlock Style="{StaticResource Label}" FontSize="13" Text="{Binding Title}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,0,48,0"/>
+                                            <TextBlock Style="{StaticResource Value}" FontSize="13" Text="{Binding ValueText}" HorizontalAlignment="Right"/>
+                                        </Grid>
+                                        <c:LiveChart Height="54" Margin="0,4,0,0" Window="{Binding DataContext.Window, ElementName=Root}" Points="{Binding Points}"
+                                                     Now="{Binding DataContext.Now, ElementName=Root}" Stroke="{DynamicResource Accent}" GridBrush="{DynamicResource GlassBorder}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                     <ItemsControl Margin="0,12,0,0" ItemsSource="{Binding DetailRows}" ItemTemplate="{StaticResource InfoRowTemplate}"
                                   Focusable="False" Grid.IsSharedSizeScope="True"/>
                     <TextBlock Style="{StaticResource NoteText}" Margin="0,10,0,0" TextWrapping="Wrap"

@@ -12,7 +12,7 @@ public sealed record ProcSample(int Pid, int ParentPid, string Name, string? Pat
 public sealed record ProcSnapshot(double Time, IReadOnlyList<ProcSample> Items, int LogicalCpus);
 
 /// <summary>Строка таблицы процессов: снимок + скорости за интервал (ЦП %, диск Б/с).</summary>
-public sealed record ProcRow(ProcSample S, double CpuPercent, double DiskBps, ProcGroup Group)
+public sealed record ProcRow(ProcSample S, double CpuPercent, double DiskBps, ProcGroup Group, double GpuPercent = 0, string? GpuEngine = null)
 {
     public int Pid => S.Pid;
     public string Name => S.Name;
@@ -22,7 +22,7 @@ public sealed record ProcRow(ProcSample S, double CpuPercent, double DiskBps, Pr
 public enum ProcGroup { App, Background, Windows }
 
 /// <summary>Колонка сортировки.</summary>
-public enum ProcSort { Name, Pid, Cpu, Memory, Disk, Threads, Handles }
+public enum ProcSort { Name, Pid, Cpu, Memory, Disk, Threads, Handles, Gpu }
 
 /// <summary>Приоритет как в Диспетчере задач (значения - классы приоритета Windows).</summary>
 public enum ProcPriority { Idle = 0x40, BelowNormal = 0x4000, Normal = 0x20, AboveNormal = 0x8000, High = 0x80, Realtime = 0x100 }
@@ -91,6 +91,7 @@ public static class ProcessMath
             ProcSort.Memory => r => r.S.PrivateBytes,
             ProcSort.Disk => r => r.DiskBps,
             ProcSort.Threads => r => r.S.Threads,
+            ProcSort.Gpu => r => r.GpuPercent,
             _ => r => r.S.Handles,
         };
         var ordered = desc ? rows.OrderByDescending(key) : rows.OrderBy(key);

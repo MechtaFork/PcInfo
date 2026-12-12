@@ -51,6 +51,7 @@ public partial class MainWindow : Window
         ThemeService.Changed += onTheme;
         RefreshFx();
         vm.PropertyChanged += OnVmChanged;
+        vm.Tasks.PropertyChanged += OnTasksChanged;
         vm.Sensors.Alert += _ => { if (!_smoke) SystemSounds.Exclamation.Play(); };
         _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); vm.Toast = ""; };
         AddHandler(SensorsView.RestartAdminEvent, new RoutedEventHandler((_, _) => RestartAsAdmin()));
@@ -77,6 +78,8 @@ public partial class MainWindow : Window
         // наезжают на название программы.
         AdminText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         ThemeName.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        _vm.Tasks.Compact = compact;
+        TasksPage.ApplyCompact(compact);
         if (compact)
         {
             NavColumn.Width = new GridLength(0);
@@ -121,6 +124,11 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnTasksChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TasksViewModel.AlwaysOnTop)) Topmost = _vm.Tasks.AlwaysOnTop;
+    }
+
     private void OnNav(object sender, RoutedEventArgs e)
     {
         if (sender is RadioButton { Tag: string tag } && Enum.TryParse<AppPage>(tag, out var page)) _vm.Page = page;
@@ -134,6 +142,7 @@ public partial class MainWindow : Window
         SensorsPage.Visibility = _vm.Page == AppPage.Sensors ? Visibility.Visible : Visibility.Collapsed;
         PortsPage.Visibility = _vm.Page == AppPage.Ports ? Visibility.Visible : Visibility.Collapsed;
         DiskPage.Visibility = _vm.Page == AppPage.Disk ? Visibility.Visible : Visibility.Collapsed;
+        TasksPage.Visibility = _vm.Page == AppPage.Tasks ? Visibility.Visible : Visibility.Collapsed;
         TestsPage.Visibility = _vm.Page == AppPage.Tests ? Visibility.Visible : Visibility.Collapsed;
         ReportPage.Visibility = _vm.Page == AppPage.Report ? Visibility.Visible : Visibility.Collapsed;
         RefreshButton.Visibility = _vm.Page is AppPage.Hardware or AppPage.Ports ? Visibility.Visible : Visibility.Collapsed;
@@ -144,6 +153,7 @@ public partial class MainWindow : Window
             AppPage.Sensors => NavSensors,
             AppPage.Ports => NavPorts,
             AppPage.Disk => NavDisk,
+            AppPage.Tasks => NavTasks,
             AppPage.Tests => NavTests,
             AppPage.Report => NavReport,
             _ => NavHardware,
@@ -188,7 +198,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Клавиши (задание 79): Ctrl+1..7 - страницы, F1 - справка, Esc - закрыть справку, F5 - обновить (на «Месте на
+    /// Клавиши (задание 79): Ctrl+1..9, Ctrl+0 - страницы, F1 - справка, Esc - закрыть справку, F5 - обновить (на «Месте на
     /// диске» - сканировать), Ctrl+Shift+C - копировать страницу текстом.
     /// </summary>
     private void OnKeys(object sender, KeyEventArgs e)
@@ -201,12 +211,13 @@ public partial class MainWindow : Window
     {
         var ctrl = (mods & ModifierKeys.Control) != 0;
         var shift = (mods & ModifierKeys.Shift) != 0;
-        if (ctrl && !shift && key is >= Key.D1 and <= Key.D7 or >= Key.NumPad1 and <= Key.NumPad7)
+        if (ctrl && !shift && PageOfKey(key) is { } page)
         {
-            _vm.Page = (AppPage)(key >= Key.NumPad1 ? key - Key.NumPad1 : key - Key.D1);
+            _vm.Page = page;
             ShowPage();
             return true;
         }
+        if (key == Key.F && ctrl && !shift && _vm.Page == AppPage.Tasks) { TasksPage.FocusSearch(); return true; }
         if (key == Key.F1 && mods == ModifierKeys.None) { _vm.ToggleHelp(); return true; }
         if (key == Key.Escape && _vm.HelpOpen) { _vm.HelpOpen = false; return true; }
         if (key == Key.F5 && mods == ModifierKeys.None)
@@ -217,6 +228,17 @@ public partial class MainWindow : Window
         }
         if (ctrl && shift && key == Key.C && _vm.Page is AppPage.Hardware or AppPage.Ports) { OnCopy(this, new RoutedEventArgs()); return true; }
         return false;
+    }
+
+    /// <summary>Ctrl+1..9 и Ctrl+0 (десятая) - страницы по порядку; клавиш больше, чем страниц, - не наша.</summary>
+    public static AppPage? PageOfKey(Key key)
+    {
+        int n;
+        if (key is >= Key.D1 and <= Key.D9) n = key - Key.D1;
+        else if (key is >= Key.NumPad1 and <= Key.NumPad9) n = key - Key.NumPad1;
+        else if (key is Key.D0 or Key.NumPad0) n = 9;
+        else return null;
+        return n < Enum.GetValues<AppPage>().Length ? (AppPage)n : null;
     }
 
     private void OnCopy(object sender, RoutedEventArgs e) =>
@@ -277,6 +299,7 @@ public partial class MainWindow : Window
     {
         Loc.Instance.Changed -= Relabel;
         _vm.PropertyChanged -= OnVmChanged;
+        _vm.Tasks.PropertyChanged -= OnTasksChanged;
         _toastTimer.Stop();
     }
 

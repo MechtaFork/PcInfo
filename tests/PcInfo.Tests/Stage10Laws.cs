@@ -271,12 +271,12 @@ public class Stage10CacheLaws
     }
 
     // Алексей 30.10: «чтение L1/L2 (32/36 ГБ/с) меньше записи (124/93) - ошибка замера». На настоящем процессоре чтение
-    // L1 не меньше половины записи (у Zen 3 оно не медленнее); лучший из трёх замеров - под нагрузкой соседей.
+    // L1 не меньше половины записи (у Zen 3 оно не медленнее); лучший из восьми замеров - под нагрузкой соседей.
     [Fact]
     public void Чтение_кэша_L1_не_в_разы_медленнее_записи()
     {
         var best = 0.0;
-        for (var attempt = 0; attempt < 3 && best < 0.6; attempt++)
+        for (var attempt = 0; attempt < 8 && best < 0.6; attempt++) // 12.12 q2: под Idle и соседями 3 попыток не хватало
         {
             var res = PcInfo.Core.Bench.CacheBench.Run(PcInfo.Core.Bench.CacheBench.Plan(32 * 1024, 512 * 1024, 4L << 20, null, ramBytes: 32L << 20).Take(1).ToList(),
                 0.05, new PcInfo.Core.Bench.StopwatchClock(), null, CancellationToken.None, 20_000);

@@ -80,6 +80,15 @@ public sealed record AppServices(
     /// <summary>Диски для выбора (корни «C:\», ...).</summary>
     public Func<IReadOnlyList<string>> Drives { get; init; } = () => DriveInfo.GetDrives().Where(d => d.IsReady && d.DriveType is DriveType.Fixed or DriveType.Removable).Select(d => d.RootDirectory.FullName).ToList();
 
+    /// <summary>Диспетчер задач (этап 12): процессы, автозагрузка, службы, сеансы, движки видеокарты.</summary>
+    public PcInfo.Core.Tasks.ITaskSource Tasks { get; init; } = new PcInfo.Core.Tasks.NoTaskSource();
+
+    /// <summary>Действия над процессом по PID (null - только просмотр).</summary>
+    public PcInfo.Core.Tasks.IProcessControl? ProcControl { get; init; }
+
+    /// <summary>Остальные действия диспетчера задач (null - только просмотр; в законах - запись вызовов).</summary>
+    public PcInfo.Core.Tasks.ITaskActions? TaskActions { get; init; }
+
     /// <summary>Папка Windows (по ней узнаётся системный диск для предупреждения теста диска).</summary>
     public string SystemFolder { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
 }

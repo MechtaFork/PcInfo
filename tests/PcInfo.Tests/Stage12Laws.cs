@@ -95,20 +95,22 @@ public class Stage12Laws
         try
         {
             var src = new ProcessSource();
+            int procsBefore = Process.GetProcesses().Length, threadsBefore;
+            using (var self0 = Process.GetCurrentProcess()) threadsBefore = self0.Threads.Count;
             var snap = src.Take();
+            int procsAfter = Process.GetProcesses().Length, threadsAfter;
+            using (var self1 = Process.GetCurrentProcess()) threadsAfter = self1.Threads.Count;
             var me = Environment.ProcessId;
             var items = snap.Items.ToDictionary(p => p.Pid);
             Assert.True(items.ContainsKey(a.Id) && items.ContainsKey(b.Id));
             Assert.Equal("PING.EXE", items[a.Id].Name.ToUpperInvariant());
             Assert.Equal(me, items[a.Id].ParentPid);
             Assert.EndsWith("ping.exe", items[a.Id].Path!, StringComparison.OrdinalIgnoreCase);
-            Assert.Equal(Process.GetProcesses().Length, snap.Items.Count, (double)snap.Items.Count * 0.05 + 5); // в пределах сменившихся за миг
+            // 12.12 q2: в полном прогоне соседние законы запускают процессы и потоки - сверка с замерами до и после снимка
+            Assert.InRange(snap.Items.Count, Math.Min(procsBefore, procsAfter) * 0.95 - 5, Math.Max(procsBefore, procsAfter) * 1.05 + 5);
+            Assert.InRange(items[me].Threads, Math.Min(threadsBefore, threadsAfter) - 8, Math.Max(threadsBefore, threadsAfter) + 8);
             using (var self = Process.GetCurrentProcess())
-            {
-                self.Refresh();
-                Assert.Equal(self.Threads.Count, items[me].Threads, 8.0);
                 Assert.InRange(items[me].WorkingSet, self.WorkingSet64 / 2, self.WorkingSet64 * 2);
-            }
             var control = new ProcessControl();
             control.SetPriority(a.Id, ProcPriority.BelowNormal);
             Assert.Equal(ProcPriority.BelowNormal, control.GetPriority(a.Id));

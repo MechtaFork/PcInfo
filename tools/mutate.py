@@ -20,6 +20,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CORE = "src/PcInfo.Core/"
+APP = "src/PcInfo.App/"  # 12.12 q2: без этого имени мутанты этапа 10 роняли весь скрипт (NameError, «мутанты: код 1» без строки итога)
 BELOW_NORMAL = 0x00004000
 
 # (файл, было, стало, фильтр законов, что ломаем)
@@ -107,7 +108,7 @@ MUTANTS = [
     ("src/PcInfo.App/ViewModels/GpuViewModel.cs", "        ChartNow = 0;\n", "", "Stage10", "график нового прогона из середины"),
     (CORE + "Bench/CacheBench.cs", "var read = Measure(clock, secondsPerTest, ct, () => sink ^= Sum(buf.Span), bytes);", "var read = Measure(clock, secondsPerTest, ct, () => { long z = 0; var sp = buf.Span; for (var q = 0; q < sp.Length; q++) z += sp[q] * 3 + 1; sink ^= z; }, bytes);", "Stage10CacheLaws", "чтение кэша скалярным циклом (32 ГБ/с при записи 124)"),
     (CORE + "Bench/CacheBench.cs", "        for (; i < n; i++) a += Unsafe.Add(ref r, i);", "", "Stage10CacheLaws", "хвост векторов не сложен"),
-    ("src/PcInfo.App/ViewModels/TestsViewModel.cs", '["LatSection"] = "lat",', '["LatSection"] = "mem",', "Stage10", "задержки не на своей вкладке"),
+    ("src/PcInfo.App/ViewModels/TestsViewModel.cs", '["LatCard"] = "lat",', '["LatCard"] = "mem",', "Stage10", "задержки не на своей вкладке"),
     ("src/PcInfo.App/Views/TestsView.xaml.cs", "if (FindName(name) is FrameworkElement e) e.Visibility = tab == vm.Tab ? Visibility.Visible : Visibility.Collapsed;", "if (FindName(name) is FrameworkElement e) e.Visibility = Visibility.Visible;", "Stage10", "вкладки ничего не прячут"),
     ("src/PcInfo.App/Controls/ScrollChain.cs", "(delta > 0 && offset <= 0.5)", "(delta > 0 && offset <= -1)", "ViewReviewLaws", "колесо у верхнего края"),
     ("src/PcInfo.App/Views/PortsView.xaml", "<Setter Property=\"c:ScrollChain.IsEnabled\" Value=\"True\"/>", "", "ViewReviewLaws", "списки без передачи колеса"),
@@ -149,11 +150,11 @@ MUTANTS = [
     (CORE + "Gpu/Gpu.cs", ".Take(Math.Max(1, (int)Math.Ceiling(v.Count * 0.01)))", ".Take(Math.Max(1, (int)Math.Ceiling(v.Count * 0.5)))", "GpuLaws", "«1 % низких» по половине кадров"),
     ("src/PcInfo.Platform/D3D11Bench.cs", "v = mad(v, pa, pb);", "v = mad(v, pb, pa);", "GpuLaws", "шейдер считает не то"),
     ("src/PcInfo.App/ViewModels/GpuViewModel.cs", "var real = list.Where(a => !a.IsSoftware).ToList();", "var real = list.ToList();", "GpuVmLaws", "WARP в списке видеокарт"),
-    ("src/PcInfo.App/ViewModels/GpuViewModel.cs", "new InfoRow(\"FP64\", r.Fp64Gflops is { } d ? G(d) : Strings.T(\"Gpu.NoFp64\", lang)),", "new InfoRow(\"FP64\", G(r.Fp64Gflops ?? 0)),", "GpuVmLaws", "FP64 «0» вместо «не поддерживается»"),
+    ("src/PcInfo.App/ViewModels/GpuViewModel.cs", "if (r.Fp64Gflops is { } d) metrics[\"gpu.fp64\"] = d;", "metrics[\"gpu.fp64\"] = r.Fp64Gflops ?? 0;", "GpuVmLaws", "FP64 «0» вместо «не поддерживается»"),
     ("src/PcInfo.App/ViewModels/GpuViewModel.cs", "ThrottleAnalyzer.Analyze(_clock.Points, _temp.Points, _power.Points, limit)", "ThrottleAnalyzer.Analyze(_temp.Points, _temp.Points, _power.Points, limit)", "GpuVmLaws", "троттлинг видеокарты не по частоте"),
     # Этап 9
-    (CORE + "Bench/FullRun.cs", "public double Total => (Cpu ?? 0) + (Memory ?? 0) + (Disk ?? 0) + (Gpu ?? 0);", "public double Total => (Cpu ?? 0) + (Memory ?? 0) + (Disk ?? 0);", "Stage9Laws", "общий балл без видеокарты"),
-    (CORE + "Bench/FullRun.cs", "(higherIsBetter ? v / reference : reference / v)", "(v / reference)", "Stage9Laws", "задержка памяти «больше - лучше»"),
+    (CORE + "Bench/Points.cs", "public double Total => (Cpu ?? 0) + (Memory ?? 0) + (Disk ?? 0) + (Gpu ?? 0);", "public double Total => (Cpu ?? 0) + (Memory ?? 0) + (Disk ?? 0);", "Stage9Laws", "общий балл без видеокарты"),
+    (CORE + "Bench/Points.cs", "Get(m, \"mem.ram.latency\") is { } ns ? LatencyNs / ns : null", "Get(m, \"mem.ram.latency\") is { } ns ? ns / LatencyNs : null", "Stage9Laws", "задержка памяти «больше - лучше»"),
     (CORE + "Bench/FullRun.cs", "        return Privacy.Redact(sb.ToString(), secrets);", "        return sb.ToString();", "Stage9Laws", "отчёт тестов без вычистки"),
     (CORE + "Bench/FullRun.cs", "string E(string? s) => WebUtility.HtmlEncode(s ?? \"\");", "string E(string? s) => s ?? \"\";", "Stage9Laws", "HTML без экранирования"),
     ("src/PcInfo.App/ViewModels/FullRunViewModel.cs", "if (chosen.Count > 2) chosen.Where(r => r != row).OrderBy(r => r.Record.When).First().IsSelected = false;", "", "Stage9Laws", "выбрано больше двух"),
@@ -220,6 +221,38 @@ MUTANTS = [
     (CORE + "DiskUsage/Mft.cs", '            if (!r.InUse) continue;\n', '', "MftLaws", "удалённые файлы в дереве"),
     (CORE + "DiskUsage/Mft.cs", 'if ((runs[i + lenBytes + offBytes] & 0x80) != 0) delta |= -1L << (8 * offBytes);', '', "MftLaws", "смещение отрезка без знака"),
     (CORE + "DiskUsage/Mft.cs", 'else if (type == AttrData && nameLen == 0) size = vLen;', 'else if (type == AttrData) size = vLen;', "MftLaws", "поток Zone.Identifier как размер"),
+    (CORE + "Tasks/TaskMath.cs", 'Math.Clamp(value, 0, 100));', 'value));', "Stage12bLaws", 'движок ГП больше 100 %'),
+    (CORE + "Tasks/TaskMath.cs", 'Value: Math.Min(100, g.Sum(s => s.Percent))', 'Value: g.Sum(s => s.Percent)', "Stage12bLaws", 'движок без предела 100'),
+    (CORE + "Tasks/TaskMath.cs", 'g => g.Max(e => e.Value));', 'g => g.Sum(e => e.Value));', "Stage12bLaws", 'тип движка - сумма, а не самый занятый'),
+    (CORE + "Tasks/TaskMath.cs", 'if (!res.TryGetValue(g.Key.Pid, out var old) || v > old.Item1)', 'if (!res.TryGetValue(g.Key.Pid, out var old) || v < old.Item1)', "Stage12bLaws", 'ГП процесса - наименее занятый движок'),
+    (CORE + "Tasks/TaskMath.cs", 'Ok(gpu) * 0.6', '-Ok(gpu) * 0.6', "Stage12bLaws", 'энергия падает с ГП'),
+    (CORE + "Tasks/TaskMath.cs", 'g.Min(r => r.Group), g.OrderBy', 'g.Max(r => r.Group), g.OrderBy', "Stage12bLaws", 'приложение с окном в фоновых'),
+    (CORE + "Tasks/TaskMath.cs", 'return ordered.ThenBy(g => g.MinPid).ToList();', 'return ordered.ToList();', "Stage12bLaws", 'группы прыгают при равных'),
+    (CORE + "Tasks/TaskMath.cs", 'sessions.GroupBy(s => s.SessionId).Select(g => g.First())', 'sessions', "Stage12bLaws", 'повтор сеанса удваивает'),
+    (CORE + "Tasks/TaskMath.cs", 'items.Where(s => s.Pid is not (0 or 4)).GroupBy', 'items.GroupBy', "Stage12bLaws", 'простой системы в журнале'),
+    (CORE + "Tasks/TaskMath.cs", '(value[0] & 1) == 0;', 'value[0] == 2;', "Stage12bLaws", 'флаг автозагрузки 06 - выключен'),
+    (CORE + "Tasks/TaskMath.cs", 'b[0] = enabled ? (byte)2 : (byte)3;', 'b[0] = enabled ? (byte)2 : (byte)2;', "Stage12bLaws", 'выключение не пишется'),
+    (CORE + "Tasks/TaskMath.cs", 'if (c < 0 || c >= Math.Min(64, count)) return 0;', 'if (c < 0) return 0;', "Stage12bLaws", 'сходство с несуществующим ЦП'),
+    (CORE + "Overview/PerfExtra.cs", 'var modified = Math.Clamp(m.Modified ?? 0, 0, total - avail);', 'var modified = m.Modified ?? 0;', "Stage12bLaws", 'изменённая память без предела'),
+    (CORE + "Overview/PerfExtra.cs", 'Math.Max(0, m.Installed.Value - m.Total.Value)', 'm.Installed.Value - m.Total.Value', "Stage12bLaws", 'зарезервировано меньше нуля'),
+    (CORE + "Overview/PerfExtra.cs", '"VideoEncode", "VideoDecode" };', '"VideoDecode", "VideoEncode" };', "Stage12bLaws", 'порядок движков не как в Диспетчере'),
+    (CORE + "Overview/PerfExtra.cs", 'if (Reserved(m) is > 0 and var rs)', 'if (Reserved(m) is { } rs)', "Stage12bLaws", '«зарезервировано 0 Б»'),
+    ("src/PcInfo.Platform/TaskSource.cs", 'if (i > 0) return c[..(i + 4)];', 'if (i > 0) return c;', "Stage12bLaws", 'путь автозагрузки с аргументами'),
+    ("src/PcInfo.Platform/TaskSource.cs", 'var g = (sp > 0 ? rest[..sp] : rest).Trim(\'"\');', 'var g = rest.Trim(\'"\');', "Stage12bLaws", 'группа svchost с хвостом -p'),
+    ("src/PcInfo.Platform/TaskSource.cs", 'var st = Marshal.ReadInt32(p, 2 * IntPtr.Size + 4);', 'var st = Marshal.ReadInt32(p, 2 * IntPtr.Size);', "Stage12bLaws", 'состояние службы со сдвигом'),
+    ("src/PcInfo.Platform/TaskSource.cs", '        _extra[(s.Pid, s.StartUtc)] = e;\n', '', "Stage12bLaws", 'сведения процесса без кеша'),
+    ("src/PcInfo.App/ViewModels/TasksViewModel.cs", 'if (items.Any(ProcessMath.IsCritical) && !Confirm(', 'if (false && !Confirm(', "Stage12bLaws", 'системный процесс без предупреждения'),
+    ("src/PcInfo.App/ViewModels/TasksViewModel.cs", 'if (!Confirm(Strings.F(critical ?', 'if (false && !Confirm(Strings.F(critical ?', "Stage12bLaws", 'дерево без подтверждения'),
+    ("src/PcInfo.App/ViewModels/TasksViewModel.cs", 'if (p == ProcPriority.Realtime && !Confirm(', 'if (false && !Confirm(', "Stage12bLaws", 'реальное время без вопроса'),
+    ("src/PcInfo.App/ViewModels/TasksViewModel.cs", 'if (mask == 0) { Status = T("Task.AffinityNone"); return false; }', '', "Stage12bLaws", 'сходство без ЦП'),
+    ("src/PcInfo.App/ViewModels/TasksViewModel.cs", 'PendingAdmin = verb.Length > 0 ? (verb, arg) : null;', 'PendingAdmin = null;', "Stage12bLaws", 'нет «Повторить от администратора»'),
+    ("src/PcInfo.App/ViewModels/TasksViewModel.cs", 'if (!start && !Confirm(', 'if (false && !Confirm(', "Stage12bLaws", 'служба останавливается без вопроса'),
+    ("src/PcInfo.App/ViewModels/TasksViewModel.cs", 'if (!_vms.TryGetValue(key, out var vm)) _vms[key] = vm = new TaskRowVm(key);', 'var vm = new TaskRowVm(key);', "Stage12bLaws", 'выбор прыгает при обновлении'),
+    ("src/PcInfo.App/ViewModels/TasksViewModel.cs", 'var on = !s.Enabled;', 'var on = s.Enabled;', "Stage12bLaws", 'автозагрузка не переключается'),
+    ("src/PcInfo.App/ViewModels/TasksViewModel.cs", 'while (n < Columns.Count - 1 && used + scale[n] * ColWidth <= _avail)', 'while (n < Columns.Count - 1 && used <= _avail)', "Stage12bLaws", 'колонки налезают в узком окне'),
+    ("src/PcInfo.App/MainWindow.xaml.cs", '        _vm.Tasks.Compact = compact;\n', '', "Stage12bLaws", 'узкое окно не знает диспетчер'),
+    ("src/PcInfo.App/MainWindow.xaml.cs", 'return n < Enum.GetValues<AppPage>().Length ? (AppPage)n : null;', 'return (AppPage)n;', "Stage12bLaws", 'Ctrl+9 на несуществующую страницу'),
+    ("src/PcInfo.App/ViewModels/OverviewViewModel.cs", 'if (i.Kind == OverviewKind.Memory && more.Any(', 'if (false && more.Any(', "Stage12bLaws", 'память: «Занято» дважды'),
 ]
 
 

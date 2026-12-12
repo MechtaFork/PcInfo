@@ -22,6 +22,15 @@ public sealed partial class OverviewRowVm(string id, OverviewKind kind) : Observ
     public OverviewItem? Item { get; set; }
 }
 
+/// <summary>Маленький график движка видеокарты (3D, копирование, кодирование и декодирование видео).</summary>
+public sealed partial class EngineChartVm(string id) : ObservableObject
+{
+    public string Id { get; } = id;
+    [ObservableProperty] private string _title = "";
+    [ObservableProperty] private string _valueText = "";
+    [ObservableProperty] private IReadOnlyList<SensorPoint> _points = Array.Empty<SensorPoint>();
+}
+
 /// <summary>
 /// «Обзор» как «Производительность» Диспетчера задач (Алексей 25.10): слева список (процессор, память, диски,
 /// видеокарты, сеть) с маленьким графиком и %, справа у выбранного - большой график за 60 с / 5 мин и подробности,
@@ -49,6 +58,31 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
 
     public SensorHistory History { get; }
     public ObservableCollection<OverviewRowVm> Rows { get; } = new();
+
+    /// <summary>Движки выбранной видеокарты (этап 12, «как в оригинальном»).</summary>
+    public ObservableCollection<EngineChartVm> Engines { get; } = new();
+
+    /// <summary>Сведения «Железа» для базовой скорости, кэша, гнёзд памяти и драйвера.</summary>
+    public Func<HardwareSnapshot?> Hardware { get; set; } = () => null;
+
+    /// <summary>Структура памяти полосой: используется / изменено / ожидание / свободно (доли, сумма 1).</summary>
+    [ObservableProperty] private MemoryParts? _parts;
+    [ObservableProperty] private string _partsText = "";
+
+    public bool HasParts => Parts is not null;
+    public System.Windows.GridLength PartInUse => Star(Parts?.InUse);
+    public System.Windows.GridLength PartModified => Star(Parts?.Modified);
+    public System.Windows.GridLength PartStandby => Star(Parts?.Standby);
+    public System.Windows.GridLength PartFree => Star(Parts?.Free);
+
+    private System.Windows.GridLength Star(long? v) => Parts is { Total: > 0 } p && v is { } x ? new((double)x / p.Total, System.Windows.GridUnitType.Star) : new(0, System.Windows.GridUnitType.Star);
+
+    partial void OnPartsChanged(MemoryParts? value)
+    {
+        foreach (var n in new[] { nameof(HasParts), nameof(PartInUse), nameof(PartModified), nameof(PartStandby), nameof(PartFree) }) OnPropertyChanged(n);
+    }
+
+    public bool HasEngines => Engines.Count > 0;
 
     [ObservableProperty] private OverviewRowVm? _selected;
     [ObservableProperty] private string _detailTitle = "";
@@ -118,8 +152,15 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
         _lastSensors = sensors;
         var lang = Loc.Instance.Lang;
         var items = OverviewBuilder.Build(stats, sensors, lang);
+        var extra = stats?.Extra;
+        var engines = new List<SensorReading>();
+        if (extra is not null)
+            foreach (var g in items.Where(i => i.Kind == OverviewKind.Gpu))
+                if (PerfDetails.AdapterFor(g.Model, extra) is { } a)
+                    foreach (var (type, pct) in PerfDetails.Engines(a, extra).Take(4))
+                        engines.Add(new SensorReading(g.Id + "/eng/" + type, g.Model ?? "", DeviceKind.Other, type, SensorKind.Load, pct));
         History.Add(t, items.Select(i => new SensorReading(i.Id, i.Model ?? "", DeviceKind.Other, i.Title,
-            i.Kind == OverviewKind.Network ? SensorKind.Data : SensorKind.Load, i.ChartValue)));
+            i.Kind == OverviewKind.Network ? SensorKind.Data : SensorKind.Load, i.ChartValue)).Concat(engines));
         Now = History.Now;
         try { WallNow = _services.WallClock(); }
         catch { WallNow = DateTime.Now; }
@@ -226,13 +267,42 @@ public sealed partial class OverviewViewModel : ObservableObject, IDisposable
             DetailModel = "";
             DetailRows = Array.Empty<InfoRow>();
             DetailPoints = Array.Empty<SensorPoint>();
+            Parts = null;
+            Engines.Clear();
             UsedFraction = null;
             BarText = "";
             return;
         }
         DetailTitle = i.Title;
         DetailModel = i.Model ?? "";
-        DetailRows = DetailRowsOf(i, lang);
+        var extra = _lastStats?.Extra;
+        HardwareSnapshot? hw;
+        try { hw = Hardware(); }
+        catch { hw = null; }
+        var more = PerfDetails.Rows(i, extra, hw, lang);
+        var basic = DetailRowsOf(i, lang);
+        // у памяти «Используется» и «Доступно» подробнее, чем «Занято» и «Свободно» - вторых не повторяем
+        if (i.Kind == OverviewKind.Memory && more.Any(r => r.Label == Strings.T("Ov.InUse", lang)))
+            basic = basic.Where(r => r.Label != Strings.T("Ov.Used", lang) && r.Label != Strings.T("Ov.Free", lang)).ToList();
+        DetailRows = basic.Concat(more).ToList();
+        Parts = i.Kind == OverviewKind.Memory ? PerfDetails.Parts(extra?.Memory) : null;
+        PartsText = Parts is { } mp ? string.Join("   ", new[] { ("Ov.Part.InUse", mp.InUse), ("Ov.Part.Modified", mp.Modified), ("Ov.Part.Standby", mp.Standby), ("Ov.Part.Free", mp.Free) }
+            .Select(x => Strings.T(x.Item1, lang) + " " + Units.Bytes(x.Item2, lang))) : "";
+        var prefix = i.Id + "/eng/";
+        var ids = i.Kind == OverviewKind.Gpu ? History.Ids.Where(x => x.StartsWith(prefix, StringComparison.Ordinal)).ToList() : new List<string>();
+        if (Engines.Select(e => e.Id).SequenceEqual(ids) is false)
+        {
+            Engines.Clear();
+            foreach (var id in ids) Engines.Add(new EngineChartVm(id));
+            OnPropertyChanged(nameof(HasEngines));
+        }
+        foreach (var e in Engines)
+        {
+            var type = e.Id[prefix.Length..];
+            e.Title = PerfDetails.EngineName(type, lang);
+            e.Points = History.Points(e.Id);
+            e.ValueText = e.Points.Count > 0 ? Units.Number(e.Points[^1].Value, 0, lang) + " %" : Strings.T("Ov.NoData", lang);
+        }
         DetailPoints = row.Points;
         ChartKind = i.Kind == OverviewKind.Network ? SensorKind.Other : SensorKind.Load;
         ChartUnit = i.Kind == OverviewKind.Network ? (lang == Lang.Ru ? "Б/с" : "B/s") : "%";

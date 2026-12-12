@@ -139,7 +139,31 @@ public sealed class DemoSystemStats : PcInfo.Core.Overview.ISystemStatsSource
                 new PcInfo.Core.Overview.DiskStat("0", "0 (C:)", 6 + 5 * Math.Abs(wave), 512L << 30, 954L << 30, 2e6 + 1e6 * wave, 4e6),
                 new PcInfo.Core.Overview.DiskStat("1", "1 (D:)", 1, 1200L << 30, 1863L << 30, 0, 0),
             },
-            new[] { new PcInfo.Core.Overview.NetStat("eth0", "Ethernet", 120e3 + 80e3 * wave, 35e3, 1_000_000_000 / 8) });
+            new[] { new PcInfo.Core.Overview.NetStat("eth0", "Ethernet", 120e3 + 80e3 * wave, 35e3, 1_000_000_000 / 8) })
+        {
+            Extra = Extra(wave),
+        };
+    }
+
+    /// <summary>Подробности как в Диспетчере задач для кадров и законов: части памяти, движки и память видеокарты, отклик, адреса.</summary>
+    public static PcInfo.Core.Overview.PerfExtra Extra(double wave)
+    {
+        const string gpu = "luid_0x00000000_0x0000d1e2_phys_0";
+        var engines = new List<PcInfo.Core.Tasks.GpuEngineSample>
+        {
+            new(4120, gpu, 0, "3D", 9 + 6 * Math.Abs(wave)), new(5208, gpu, 0, "3D", 3), new(4120, gpu, 1, "Copy", 1.5),
+            new(6110, gpu, 3, "VideoDecode", 14 + 4 * wave), new(6110, gpu, 4, "VideoEncode", 0),
+        };
+        var free = (long)((19.5 + 1.5 * wave) * (1L << 30));
+        return new PcInfo.Core.Overview.PerfExtra(
+            new PcInfo.Core.Overview.MemoryDetail(32L << 30, free, 21L << 30, 37L << 30, 15L << 30, 612L << 20, 418L << 20,
+                350L << 20, free - (4L << 30), 4L << 30, 32L << 30 | 0, 820L << 20),
+            new PcInfo.Core.Overview.SystemCounts(312, 4410, 151200, 3 * 86400 + 4 * 3600 + 25 * 60 + 7, true),
+            engines,
+            new[] { new PcInfo.Core.Tasks.GpuAdapterMemory(gpu, (long)(2.5 * (1L << 30)), 210L << 20) },
+            new Dictionary<string, string> { [gpu] = "NVIDIA GeForce RTX 5060 Ti" },
+            new Dictionary<string, double> { ["0"] = 0.4, ["1"] = 7.9 },
+            new Dictionary<string, string> { ["eth0"] = "192.0.2.15, 2001:db8::15" });
     }
 
     public void Dispose() => Disposed = true;
@@ -438,4 +462,79 @@ public static class DemoBench
         list.Add(new(PcInfo.Core.Bench.ScoreCard.FullId, now.AddMinutes(10), newFull, newFull["pts.total"]));
         return list;
     }
+}
+
+
+/// <summary>
+/// Поддельный диспетчер задач для законов и кадров: процессы с деревом и группами, автозагрузка, службы, сеанс, движки
+/// видеокарты. Время снимков идёт по секунде, время ЦП растёт - проценты не нули. Ничего настоящего не трогает.
+/// </summary>
+public sealed class DemoTaskSource : PcInfo.Core.Tasks.ITaskSource
+{
+    private int _tick;
+    private static readonly DateTime T0 = new(2026, 12, 12, 9, 0, 0, DateTimeKind.Utc);
+
+    /// <summary>Убитые «пустышки» исчезают из следующего снимка (законы действий).</summary>
+    public HashSet<int> Gone { get; } = new();
+
+    public static readonly (int Pid, int Parent, string Name, string? Path, int Session, double CpuShare, long MemMb, int Threads)[] Procs =
+    {
+        (0, 0, "System Idle Process", null, 0, 0, 0, 16),
+        (4, 0, "System", null, 0, 0.004, 1, 260),
+        (612, 4, "smss.exe", @"C:\Windows\System32\smss.exe", 0, 0, 1, 2),
+        (708, 700, "csrss.exe", @"C:\Windows\System32\csrss.exe", 0, 0.001, 3, 12),
+        (980, 876, "lsass.exe", @"C:\Windows\System32\lsass.exe", 0, 0.001, 12, 9),
+        (1180, 876, "svchost.exe", @"C:\Windows\System32\svchost.exe", 0, 0.002, 24, 20),
+        (1324, 876, "svchost.exe", @"C:\Windows\System32\svchost.exe", 0, 0.001, 9, 7),
+        (1610, 1520, "dwm.exe", @"C:\Windows\System32\dwm.exe", 1, 0.012, 140, 24),
+        (3990, 3900, "explorer.exe", @"C:\Windows\explorer.exe", 1, 0.006, 160, 90),
+        (4120, 3990, "chrome.exe", @"C:\Program Files\Google\Chrome\Application\chrome.exe", 1, 0.031, 420, 48),
+        (4188, 4120, "chrome.exe", @"C:\Program Files\Google\Chrome\Application\chrome.exe", 1, 0.012, 260, 22),
+        (4204, 4120, "chrome.exe", @"C:\Program Files\Google\Chrome\Application\chrome.exe", 1, 0.004, 120, 16),
+        (5208, 3990, "PcInfo.exe", @"D:\Apps\PcInfo\PcInfo.exe", 1, 0.018, 210, 30),
+        (6110, 3990, "vlc.exe", @"C:\Program Files\VideoLAN\VLC\vlc.exe", 1, 0.024, 180, 35),
+        (7002, 3990, "OneDrive.exe", @"C:\Program Files\Microsoft OneDrive\OneDrive.exe", 1, 0.002, 95, 28),
+        (7310, 1180, "SearchHost.exe", @"C:\Windows\SystemApps\SearchHost.exe", 1, 0, 70, 30),
+        (8120, 3990, "steam.exe", @"C:\Program Files (x86)\Steam\steam.exe", 1, 0.003, 150, 60),
+    };
+
+    /// <summary>Окна видны у этих PID (группа «Приложения»).</summary>
+    public static readonly int[] Windows = { 3990, 4120, 5208, 6110 };
+
+    public PcInfo.Core.Tasks.ProcSnapshot Take()
+    {
+        var t = ++_tick;
+        var list = Procs.Where(p => !Gone.Contains(p.Pid)).Select(p => new PcInfo.Core.Tasks.ProcSample(p.Pid, p.Parent, p.Name, p.Path,
+            (long)(p.CpuShare * 16 * 1e7 * t * (1 + 0.2 * Math.Sin(t + p.Pid))), p.MemMb << 20, (p.MemMb + 20) << 20,
+            (long)(p.MemMb * 1e5 * t), (long)(p.MemMb * 4e4 * t), p.Threads, p.Threads * 14, p.Session, 8, T0.AddMinutes(p.Pid / 100.0))).ToList();
+        return new PcInfo.Core.Tasks.ProcSnapshot(t, list, 16);
+    }
+
+    public PcInfo.Core.Tasks.ProcExtra Extra(PcInfo.Core.Tasks.ProcSample s) =>
+        new(s.SessionId == 0 ? "SYSTEM" : "demo", s.Path is null ? null : "\"" + s.Path + "\"" + (s.Name == "chrome.exe" ? " --type=renderer" : ""), s.Name == "steam.exe" ? "x86" : "x64");
+
+    public IReadOnlySet<int> WindowPids() => Windows.ToHashSet();
+
+    public List<PcInfo.Core.Tasks.StartupItem> StartupItems { get; } = new()
+    {
+        new("OneDrive", "\"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe\" /background", PcInfo.Core.Tasks.StartupScope.UserRun, true, "Microsoft Corporation", @"C:\Program Files\Microsoft OneDrive\OneDrive.exe"),
+        new("Steam", "\"C:\\Program Files (x86)\\Steam\\steam.exe\" -silent", PcInfo.Core.Tasks.StartupScope.UserRun, false, "Valve Corporation", @"C:\Program Files (x86)\Steam\steam.exe"),
+        new("SecurityHealth", @"%windir%\system32\SecurityHealthSystray.exe", PcInfo.Core.Tasks.StartupScope.MachineRun, true, "Microsoft Corporation", @"C:\Windows\system32\SecurityHealthSystray.exe"),
+        new("Notes", @"C:\Users\Public\Notes.lnk", PcInfo.Core.Tasks.StartupScope.UserFolder, true, null, @"C:\Users\Public\Notes.lnk"),
+    };
+
+    public IReadOnlyList<PcInfo.Core.Tasks.StartupItem> Startup() => StartupItems;
+
+    public IReadOnlyList<PcInfo.Core.Tasks.ServiceItem> Services() => new PcInfo.Core.Tasks.ServiceItem[]
+    {
+        new("AudioSrv", "Windows Audio", PcInfo.Core.Tasks.ServiceState.Running, PcInfo.Core.Tasks.ServiceStart.Auto, 1324, "LocalServiceNetworkRestricted"),
+        new("BITS", "Background Intelligent Transfer Service", PcInfo.Core.Tasks.ServiceState.Stopped, PcInfo.Core.Tasks.ServiceStart.Manual, 0, "netsvcs"),
+        new("Spooler", "Print Spooler", PcInfo.Core.Tasks.ServiceState.Running, PcInfo.Core.Tasks.ServiceStart.Auto, 1180, null),
+        new("wuauserv", "Windows Update", PcInfo.Core.Tasks.ServiceState.Stopped, PcInfo.Core.Tasks.ServiceStart.Manual, 0, "netsvcs"),
+        new("XblGameSave", "Xbox Live Game Save", PcInfo.Core.Tasks.ServiceState.Stopped, PcInfo.Core.Tasks.ServiceStart.Disabled, 0, "netsvcs"),
+    };
+
+    public IReadOnlyList<PcInfo.Core.Tasks.UserSession> Sessions() => new[] { new PcInfo.Core.Tasks.UserSession(1, "demo", "Active") };
+
+    public IReadOnlyList<PcInfo.Core.Tasks.GpuEngineSample> GpuEngines() => DemoSystemStats.Extra(Math.Sin(_tick / 9.0)).Engines;
 }

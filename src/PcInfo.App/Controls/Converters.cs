@@ -76,3 +76,54 @@ public sealed class CategoryToBrushConverter : System.Windows.Data.IValueConvert
 
     public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) => throw new NotSupportedException();
 }
+
+/// <summary>Доля нагрузки 0..1 - прозрачность заливки ячейки диспетчера задач (не больше 0,3: текст поверх читаем).</summary>
+public sealed class HeatConverter : IValueConverter
+{
+    public const double Max = 0.3;
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is double d && double.IsFinite(d) && d > 0.005 ? Math.Min(d, 1) * Max : 0.0;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+/// <summary>Отступ слева: число (+ параметр) - Thickness(left, 0, 0, 0).</summary>
+public sealed class ToLeftMarginConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        var d = value is double v && double.IsFinite(v) && v >= 0 ? v : 0;
+        if (parameter is string p && double.TryParse(p, NumberStyles.Float, CultureInfo.InvariantCulture, out var add)) d += add;
+        return new Thickness(d, 0, 0, 0);
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+/// <summary>Пустая строка (или null) - Visible (подсказка в пустом поле поиска), иначе Collapsed.</summary>
+public sealed class EmptyToVisibleConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is null || value is string { Length: 0 } ? Visibility.Visible : Visibility.Collapsed;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+/// <summary>Число 0 - Visible (надпись «пусто»), иначе Collapsed.</summary>
+public sealed class ZeroToVisibleConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is int i && i == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+/// <summary>true - Dock.Left (узкое окно: поиск в одной строке с кнопками), false - Dock.Top.</summary>
+public sealed class BoolToDockConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is true ? System.Windows.Controls.Dock.Left : System.Windows.Controls.Dock.Top;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}
