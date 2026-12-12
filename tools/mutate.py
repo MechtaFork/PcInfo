@@ -105,6 +105,8 @@ MUTANTS = [
     ("src/PcInfo.App/ViewModels/StressViewModel.cs", "public static readonly int[] DurationMinutes = { 2, 5, 15, 30, 0 };", "public static readonly int[] DurationMinutes = { 5, 15, 30, 0 };", "Stage10", "нет срока 2 мин"),
     ("src/PcInfo.App/ViewModels/StressViewModel.cs", "_session = new StressSession(SelectedKind, Math.Max(1, Threads), DurationOverride ?? SelectedDuration, Priority);", "_session = new StressSession(SelectedKind, Math.Max(1, Threads), DurationOverride ?? TimeSpan.FromMinutes(2), Priority);", "Stage10", "срок не доходит до теста"),
     ("src/PcInfo.App/ViewModels/GpuViewModel.cs", "        ChartNow = 0;\n", "", "Stage10", "график нового прогона из середины"),
+    (CORE + "Bench/CacheBench.cs", "var read = Measure(clock, secondsPerTest, ct, () => sink ^= Sum(buf.Span), bytes);", "var read = Measure(clock, secondsPerTest, ct, () => { long z = 0; var sp = buf.Span; for (var q = 0; q < sp.Length; q++) z += sp[q] * 3 + 1; sink ^= z; }, bytes);", "Stage10CacheLaws", "чтение кэша скалярным циклом (32 ГБ/с при записи 124)"),
+    (CORE + "Bench/CacheBench.cs", "        for (; i < n; i++) a += Unsafe.Add(ref r, i);", "", "Stage10CacheLaws", "хвост векторов не сложен"),
     ("src/PcInfo.App/Controls/ScrollChain.cs", "(delta > 0 && offset <= 0.5)", "(delta > 0 && offset <= -1)", "ViewReviewLaws", "колесо у верхнего края"),
     ("src/PcInfo.App/Views/PortsView.xaml", "<Setter Property=\"c:ScrollChain.IsEnabled\" Value=\"True\"/>", "", "ViewReviewLaws", "списки без передачи колеса"),
     ("src/PcInfo.App/Views/SensorsView.xaml", "Visibility=\"{Binding SelectedEmpty, Converter={StaticResource BoolToVis}}\"", "Visibility=\"Collapsed\"", "ViewReviewLaws", "пустой график без подписи"),

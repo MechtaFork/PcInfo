@@ -197,3 +197,36 @@ public class Stage10GateLaws
         });
     }
 }
+
+public class Stage10CacheLaws
+{
+    // Проход чтения считает сумму верно на любых длинах и данных (векторная сумма с хвостом).
+    [Fact]
+    public void Сумма_прохода_чтения_верна_на_любой_длине()
+    {
+        var r = new Random(3010);
+        for (var i = 0; i < 400; i++)
+        {
+            var a = new long[r.Next(0, 300)];
+            for (var k = 0; k < a.Length; k++) a[k] = r.NextInt64(-1_000_000_000_000, 1_000_000_000_000);
+            long want = 0;
+            foreach (var x in a) want += x;
+            Assert.Equal(want, PcInfo.Core.Bench.CacheBench.Sum(a));
+        }
+    }
+
+    // Алексей 30.10: «чтение L1/L2 (32/36 ГБ/с) меньше записи (124/93) - ошибка замера». На настоящем процессоре чтение
+    // L1 не меньше половины записи (у Zen 3 оно не медленнее); лучший из трёх замеров - под нагрузкой соседей.
+    [Fact]
+    public void Чтение_кэша_L1_не_в_разы_медленнее_записи()
+    {
+        var best = 0.0;
+        for (var attempt = 0; attempt < 3 && best < 0.6; attempt++)
+        {
+            var res = PcInfo.Core.Bench.CacheBench.Run(PcInfo.Core.Bench.CacheBench.Plan(32 * 1024, 512 * 1024, 4L << 20, null, ramBytes: 32L << 20).Take(1).ToList(),
+                0.05, new PcInfo.Core.Bench.StopwatchClock(), null, CancellationToken.None, 20_000);
+            best = Math.Max(best, res[0].ReadBps / res[0].WriteBps);
+        }
+        Assert.True(best >= 0.6, $"чтение L1 / запись = {best:F2}");
+    }
+}

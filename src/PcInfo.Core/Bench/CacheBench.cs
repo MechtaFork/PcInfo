@@ -80,14 +80,29 @@ public static class CacheBench
         return DiskBenchmark.Rate(passes * bytesPerPass, elapsed);
     }
 
+    /// <summary>
+    /// Сумма буфера - проход чтения. Векторами (AVX2: 4 числа за загрузку), четыре независимые суммы и без проверок границ:
+    /// Алексей 30.10 заметил, что чтение L1/L2 (32/36 ГБ/с) меньше записи (124/93) - запись шла векторным Fill, а чтение
+    /// скалярным циклом с проверкой индекса, то есть мерился цикл, а не кэш. У Zen 3 чтение L1 не медленнее записи.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static long Sum(Span<long> s)
+    public static long Sum(Span<long> s)
     {
-        long a = 0, b = 0, c = 0, d = 0;
-        var i = 0;
-        for (; i + 4 <= s.Length; i += 4) { a += s[i]; b += s[i + 1]; c += s[i + 2]; d += s[i + 3]; }
-        for (; i < s.Length; i++) a += s[i];
-        return a + b + c + d;
+        var v = System.Runtime.InteropServices.MemoryMarshal.Cast<long, System.Numerics.Vector<long>>(s);
+        System.Numerics.Vector<long> a = default, b = default, c = default, d = default;
+        ref var r = ref System.Runtime.InteropServices.MemoryMarshal.GetReference(v);
+        int i = 0, n = v.Length;
+        for (; i + 4 <= n; i += 4)
+        {
+            a += Unsafe.Add(ref r, i);
+            b += Unsafe.Add(ref r, i + 1);
+            c += Unsafe.Add(ref r, i + 2);
+            d += Unsafe.Add(ref r, i + 3);
+        }
+        for (; i < n; i++) a += Unsafe.Add(ref r, i);
+        var sum = System.Numerics.Vector.Sum(a + b + c + d);
+        for (var k = n * System.Numerics.Vector<long>.Count; k < s.Length; k++) sum += s[k];
+        return sum;
     }
 }
 
