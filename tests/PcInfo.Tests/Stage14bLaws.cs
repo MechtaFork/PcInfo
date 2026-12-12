@@ -212,6 +212,7 @@ public class Stage14bLaws
     }
 
     [Fact]
+    [Trait("Kind", "Perf")]
     public void Изменения_файлов_видны_в_поиске_за_секунду()
     {
         using var t = new Temp();
@@ -313,6 +314,7 @@ public class Stage14bLaws
     }
 
     [Fact]
+    [Trait("Kind", "Perf")]
     public void Миллион_записей_поиск_на_каждую_букву_быстро()
     {
         var idx = new FileIndex();
