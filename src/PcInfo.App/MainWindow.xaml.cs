@@ -409,7 +409,7 @@ public partial class MainWindow : Window
             }
             var ok = _vm.Hardware.Sections.Count > 0;
             using (var self = Process.GetCurrentProcess())
-                Console.WriteLine($"smoke: sections={_vm.Hardware.Sections.Count} usb={_vm.Ports.UsbRows.Count} ports={_vm.Ports.ListeningRows.Count} sensors={_vm.Sensors.History.SeriesCount} handles={self.HandleCount}");
+                Console.WriteLine($"smoke: sections={_vm.Hardware.Sections.Count(s => s.Id != PcInfo.Core.Hardware.Drivers.SectionId)} drivers={_vm.Hardware.Sections.Count(s => s.Id == PcInfo.Core.Hardware.Drivers.SectionId)} usb={_vm.Ports.UsbRows.Count} ports={_vm.Ports.ListeningRows.Count} sensors={_vm.Sensors.History.SeriesCount} handles={self.HandleCount}");
             Close();
             Application.Current.Shutdown(ok ? 0 : 1);
         };

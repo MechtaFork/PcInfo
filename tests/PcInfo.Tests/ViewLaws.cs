@@ -263,18 +263,21 @@ public class StabilityLaws
             }
             return GC.GetTotalMemory(true);
         }
-        var samples = WpfRunner.Invoke(() =>
+        // 12.12: каждое окно - отдельным заходом в поток WPF, между ними диспетчер доделывает фоновую работу (чистка слабых
+        // подписок привязок): в одном заходе на 24 окна она не шла никогда, и «рост» был свойством пробы, а не программы
+        var samples = new List<(long mem, int handles)>();
+        for (var i = 0; i < 24; i++)
         {
-            var list = new List<(long mem, int handles)>();
-            for (var i = 0; i < 24; i++)
+            WpfRunner.Invoke(() =>
             {
                 var ui = new UiHarness();
                 foreach (var page in new[] { AppPage.Hardware, AppPage.Report }) ui.Render(page, 1280, 800);
                 ui.Close();
-                list.Add((Mem(), Process.GetCurrentProcess().HandleCount));
-            }
-            return list;
-        });
+                return 0;
+            });
+            WpfRunner.Invoke(() => { System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle); return 0; });
+            samples.Add((WpfRunner.Invoke(Mem), Process.GetCurrentProcess().HandleCount));
+        }
         var warm = samples[3];
         var last = samples[^1];
         Assert.True(last.mem - warm.mem < 25L << 20, $"память выросла на {(last.mem - warm.mem) >> 20} МБ: {string.Join(", ", samples.Select(s => s.mem >> 20))}");

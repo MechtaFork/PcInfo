@@ -19,7 +19,8 @@ public static class PageTransition
 
     /// <summary>Последний переход (законы): длительность или null - без перехода; страница.</summary>
     public static TimeSpan? LastDuration { get; private set; }
-    public static FrameworkElement? LastTarget { get; private set; }
+    private static WeakReference<FrameworkElement>? _last;
+    public static FrameworkElement? LastTarget => _last is not null && _last.TryGetTarget(out var t) ? t : null; // слабая: статика не держит окно
 
     /// <summary>
     /// Показать страницу. <paramref name="live"/> - окно на экране: только тогда идёт анимация (непоказанное окно законов и
@@ -27,7 +28,7 @@ public static class PageTransition
     /// </summary>
     public static void Play(FrameworkElement page, bool live)
     {
-        LastTarget = page;
+        _last = new WeakReference<FrameworkElement>(page);
         page.BeginAnimation(UIElement.OpacityProperty, null);
         if (page.RenderTransform is TranslateTransform old) old.BeginAnimation(TranslateTransform.YProperty, null);
         if (ReducedMotion())

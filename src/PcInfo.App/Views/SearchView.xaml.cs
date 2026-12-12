@@ -38,7 +38,9 @@ public partial class SearchView : UserControl
         {
             if (Table.SelectedItem is SearchRowVm r && Vm is { } vm && !ReferenceEquals(vm.Selected, r)) vm.Pick(r);
         };
-        Search.LayoutUpdated += (_, _) => AlignHint();
+        // не LayoutUpdated: его держит общий менеджер раскладки - закрытые окна оставались в памяти (закон 20 окон, 12.12)
+        Search.SizeChanged += (_, _) => AlignHint();
+        Search.IsVisibleChanged += (_, _) => AlignHint();
         Unloaded += (_, _) => { if (Vm is { } vm) vm.PropertyChanged -= OnVmChanged; };
         Loaded += (_, _) => { if (Vm is { } vm) { vm.PropertyChanged -= OnVmChanged; vm.PropertyChanged += OnVmChanged; } };
     }
@@ -90,6 +92,7 @@ public partial class SearchView : UserControl
     public void ApplyCompact(bool compact)
     {
         _compact = compact;
+        AlignHint();
         if (Vm is { } vm) vm.Compact = compact;
         ToolCard.Padding = compact ? new Thickness(12, 8, 12, 8) : new Thickness(16, 14, 16, 14);
         ToolCard.Margin = compact ? new Thickness(0, 0, 0, 8) : new Thickness(0, 0, 0, 12);

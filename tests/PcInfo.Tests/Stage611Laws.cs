@@ -173,6 +173,13 @@ public class Stage611Laws
         vm.SetDrivers(PcInfo.Core.Demo.DemoDrivers.List(), PcInfo.Core.Sources.SourceStatus.Ok);
         Assert.Equal(Drivers.SectionId, vm.Sections[^1].Id);
         Assert.DoesNotContain(InfoSections.Build(vm.Snapshot!, Lang.Ru), x => x.Id == Drivers.SectionId);
+        // справка «Как пользоваться» знает о новых функциях на обоих языках
+        foreach (var lang in new[] { Lang.Ru, Lang.En })
+        {
+            Assert.Contains("CSV", Strings.T("Help.Sensors", lang));
+            Assert.Contains("PDF", Strings.T("Help.Report", lang));
+            Assert.Contains(lang == Lang.Ru ? "драйвер" : "driver", Strings.T("Help.Hardware", lang), StringComparison.OrdinalIgnoreCase);
+        }
         vm.Detach();
     }
 
