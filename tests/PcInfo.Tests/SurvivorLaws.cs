@@ -210,3 +210,27 @@ public class StabilityLawsMore
         });
     }
 }
+
+// «битая запись роняет»: запись папки с блоком BEEF0004 (длинное имя, времена, номер MFT) с испорченными байтами
+// внутри - смещения и длины блока указывают мимо - разбирается без исключения (помечается битой или узнаётся)
+public class Stage13LawsMore2
+{
+    [Fact]
+    public void Испорченные_байты_внутри_записи_папки_не_роняют()
+    {
+        var t = new DateTime(2026, 11, 3, 14, 22, 18, DateTimeKind.Utc);
+        var rnd = new Random(1313);
+        var good = new List<byte[]>();
+        foreach (var ver in new[] { 3, 7, 8, 9 })
+            good.Add(PcInfo.Core.Demo.ShellItemWriter.Folder("Отчёты 2026", "OTCHET~1", t, t.AddDays(-9), t.AddMinutes(3), mft: 0x1_0000_1234, seq: 17, version: ver));
+        good.Add(PcInfo.Core.Demo.ShellItemWriter.Delegate("Docs"));
+        foreach (var g in good)
+            for (var i = 0; i < 4000; i++)
+            {
+                var b = (byte[])g.Clone();
+                for (var k = rnd.Next(1, 4); k > 0; k--) b[rnd.Next(2, b.Length)] = (byte)rnd.Next(256);
+                var it = ShellItems.Parse(b);
+                Assert.NotNull(it.Name);
+            }
+    }
+}
