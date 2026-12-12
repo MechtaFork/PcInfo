@@ -4,6 +4,7 @@ using System.IO;
 using PcInfo.Core.DiskUsage;
 using PcInfo.Core.Search;
 using PcInfo.Core.ShellBags;
+using PcInfo.Tests.Support;
 using Xunit;
 
 namespace PcInfo.Tests;
@@ -181,5 +182,31 @@ public class Stage14bLawsMore2
         Assert.Equal(before - 1, idx.Count);
         Assert.Equal(a, idx.FindPath(@"C:\b.txt"));
         Assert.Equal(-1, idx.FindPath(@"C:\a.txt"));
+    }
+}
+
+// «вкладки держат окно (утечка)»: после Detach смена языка до вкладок не доходит - подписки на статический Loc нет
+[Collection("wpf")]
+public class StabilityLawsMore
+{
+    [Fact]
+    public void После_Detach_смена_языка_не_доходит_до_вкладок()
+    {
+        WpfRunner.Run(() =>
+        {
+            var vm = TestsVmLaws.NewVm().Vm;
+            var tabs = vm.Tabs;
+            var ru = tabs[0].Text;
+            try
+            {
+                PcInfo.App.Services.Loc.Instance.Lang = PcInfo.Core.Lang.En;
+                var en = tabs[0].Text;
+                Assert.NotEqual(ru, en); // подписка работает
+                vm.Detach();
+                PcInfo.App.Services.Loc.Instance.Lang = PcInfo.Core.Lang.Ru;
+                Assert.Equal(en, tabs[0].Text);
+            }
+            finally { PcInfo.App.Services.Loc.Instance.Lang = PcInfo.Core.Lang.Ru; }
+        });
     }
 }
