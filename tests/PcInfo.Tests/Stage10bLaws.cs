@@ -204,7 +204,10 @@ public class Stage10bLaws
             Fps(null); // прогрев
             var shown = new List<double>();
             var hidden = new List<double>();
-            for (var i = 0; i < 3; i++)
+            // 13.12 q21: медиана из 3 под нагрузкой соседей (Warp считает на процессоре, главная рендерила в Blender) гуляла на 12 %
+            // сама по себе (без показа 65, 58, 59) - закон падал без вины окна. Теперь 5 пар через одну и лучший из каждого ряда:
+            // чужая нагрузка только отнимает кадры, лучший замер ближе всего к настоящей скорости. Показ быстрее - не ошибка.
+            for (var i = 0; i < 5; i++)
             {
                 hidden.Add(Fps(null));
                 var w = TestsView.OpenScene(null, false);
@@ -226,8 +229,7 @@ public class Stage10bLaws
             Assert.True(plate.Count(v => v < 40) > plate.Count / 3, "тёмной плашки под надписью нет");
             var scene = Enumerable.Range(0, iw).Select(x => Lum(x, ih - 20)).ToList();
             Assert.True(scene.Max() - scene.Min() > 10, "в окне пусто");
-            double Med(List<double> v) => v.OrderBy(x => x).ElementAt(v.Count / 2);
-            Assert.True(Math.Abs(Med(shown) / Med(hidden) - 1) <= 0.05, $"с показом {string.Join(",", shown.Select(x => x.ToString("F0")))}, без {string.Join(",", hidden.Select(x => x.ToString("F0")))}");
+            Assert.True(shown.Max() / hidden.Max() >= 0.95, $"с показом {string.Join(",", shown.Select(x => x.ToString("F0")))}, без {string.Join(",", hidden.Select(x => x.ToString("F0")))}");
             int Handles()
             {
                 GC.Collect();
