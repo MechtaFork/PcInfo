@@ -193,84 +193,6 @@ public class Stage10bLaws
     }
 
     [Fact]
-    public void Показ_сцены_в_окне_не_меняет_баллы_больше_5_процентов_и_окно_20_раз_без_утечек()
-    {
-        var b = new D3D11Bench();
-        // 13.12 q21: на 96x54 кадр Warp почти ничего не стоит, и показ (до 60 раз в секунду, копия в окно и сборка DWM на тех же
-        // ядрах процессора) отнимал 10-15 % при фоновой нагрузке соседей (55 против 65, 66 против 74) - закон мерил цену Warp-показа,
-        // а не сам показ. В программе кадр считает видеокарта и показ рядом с ним ничтожен. 192x108 - кадр в 4 раза тяжелее, показов
-        // в 4 раза меньше (не чаще кадров): доля показа падает в ~16 раз, как в настоящей программе.
-        var req = new SceneRequest(0, 192, 108, 0.6);
-        double Fps(ISceneView? v) => GpuMath.Frames(b.RenderScene(IGpuBench.Warp, req, CancellationToken.None, null, v)).AvgFps;
-        WpfRunner.Run(() =>
-        {
-            TestsView.OffscreenScenes = true;
-            Fps(null); // прогрев
-            var shown = new List<double>();
-            var hidden = new List<double>();
-            // 13.12 q21: медиана из 3 под нагрузкой соседей (Warp считает на процессоре, главная рендерила в Blender) гуляла на 12 %
-            // сама по себе (без показа 65, 58, 59) - закон падал без вины окна. Теперь 5 пар через одну и лучший из каждого ряда:
-            // чужая нагрузка только отнимает кадры, лучший замер ближе всего к настоящей скорости. Показ быстрее - не ошибка.
-            for (var i = 0; i < 5; i++)
-            {
-                hidden.Add(Fps(null));
-                var w = TestsView.OpenScene(null, false);
-                w.SetTitle("закон");
-                try { shown.Add(Fps(w)); }
-                finally { ((ISceneHost)w).Close(); }
-            }
-            // окно действительно показывает кадр: картинка не пустая, в левом верхнем углу - тёмная плашка с белой надписью
-            D3D11Bench.CaptureShown = true;
-            var cw = TestsView.OpenScene(null, false);
-            cw.SetTitle("закон");
-            try { Fps(cw); }
-            finally { ((ISceneHost)cw).Close(); D3D11Bench.CaptureShown = false; }
-            var (img, iw, ih) = D3D11Bench.LastShown!.Value;
-            Assert.True(iw >= 200 && ih >= 100, $"{iw}x{ih}");
-            byte Lum(int x, int y) => (byte)((img[(y * iw + x) * 4] + img[(y * iw + x) * 4 + 1] * 2 + img[(y * iw + x) * 4 + 2]) / 4);
-            var plate = Enumerable.Range(14, 180).SelectMany(x => Enumerable.Range(14, 40).Select(y => Lum(x, y))).ToList();
-            Assert.True(plate.Count(v => v > 200) > 30, "белой надписи FPS нет");
-            Assert.True(plate.Count(v => v < 40) > plate.Count / 3, "тёмной плашки под надписью нет");
-            var scene = Enumerable.Range(0, iw).Select(x => Lum(x, ih - 20)).ToList();
-            Assert.True(scene.Max() - scene.Min() > 10, "в окне пусто");
-            Assert.True(shown.Max() / hidden.Max() >= 0.95, $"с показом {string.Join(",", shown.Select(x => x.ToString("F0")))}, без {string.Join(",", hidden.Select(x => x.ToString("F0")))}");
-            int Handles()
-            {
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-                using var p = Process.GetCurrentProcess();
-                return p.HandleCount;
-            }
-            // Голое окно WPF в этой проверке само оставляет ~4 хэндла на открытие (проба: plain 740 -> 833 за 20 раз),
-            // поэтому закон сравнивает окно сцены с обычным окном: своё (дочернее окно, цепочка кадров) - не больше +10.
-            List<int> Series(Func<int, Window> open)
-            {
-                var l = new List<int>();
-                for (var i = 0; i < 20; i++)
-                {
-                    var w = open(i);
-                    w.Close();
-                    for (var k = 0; k < 5; k++) { WpfRunner.Pump(); Thread.Sleep(10); }
-                    l.Add(Handles());
-                }
-                return l;
-            }
-            var plain = Series(_ => { var w = new Window { Left = -20000, Top = -20000, Width = 480, Height = 270, ShowActivated = false, ShowInTaskbar = false,
-                WindowStartupLocation = WindowStartupLocation.Manual }; w.Show(); return w; });
-            var scenes = Series(i =>
-            {
-                var w = TestsView.OpenScene(null, i % 2 == 0);
-                Assert.True(w.IsOpen && w.Hwnd != 0);
-                Assert.Contains("FPS", w.Overlay(120, 8.3));
-                return w;
-            });
-            // шаг роста за открытие (медиана - сборщик мусора иногда отдаёт сразу пачку): у окна сцены не больше, чем у обычного, +1
-            static int Step(List<int> v) => v.Zip(v.Skip(1), (a, b) => b - a).OrderBy(x => x).ElementAt(v.Count / 2);
-            Assert.True(Step(scenes) <= Step(plain) + 1, $"окно сцены: {string.Join(",", scenes)}; обычное окно: {string.Join(",", plain)}");
-        });
-    }
-
-    [Fact]
     public void Видео_пропуски_монотонны_и_без_видеоблока_честная_пометка()
     {
         var r = new Random(1010);
@@ -414,5 +336,92 @@ public class Stage10bLaws
         Assert.Contains(Units.Number(700, 0, Lang.Ru), TempStart.Explain(r, Lang.Ru));
         // без вентиляторов и частоты - всплеск датчика, а не выдуманная причина
         Assert.Equal(TempStartCause.SensorSpike, TempStart.Analyze(hump, Array.Empty<SensorPoint>(), Array.Empty<SensorPoint>()).Cause);
+    }
+}
+
+/// <summary>
+/// Закон показа сцены в окне меряет кадры в секунду и хэндлы всего процесса - он идёт в коллекции «memory» (без
+/// параллельных классов): 13.12 q21 рядом шли другие классы законов, Warp делил с ними ядра, и показ «отнимал» 10-15 %.
+/// Имя начинается с Stage10bLaws - фильтр мутантов этапа 10 его по-прежнему берёт.
+/// </summary>
+[Collection("memory")]
+public class Stage10bLawsSerial
+{
+    [Fact]
+    public void Показ_сцены_в_окне_не_меняет_баллы_больше_5_процентов_и_окно_20_раз_без_утечек()
+    {
+        var b = new D3D11Bench();
+        // 13.12 q21: на 96x54 кадр Warp почти ничего не стоит, и показ (до 60 раз в секунду, копия в окно и сборка DWM на тех же
+        // ядрах процессора) отнимал 10-15 % при фоновой нагрузке соседей (55 против 65, 66 против 74) - закон мерил цену Warp-показа,
+        // а не сам показ. В программе кадр считает видеокарта и показ рядом с ним ничтожен. 192x108 - кадр в 4 раза тяжелее, показов
+        // в 4 раза меньше (не чаще кадров): доля показа падает в ~16 раз, как в настоящей программе.
+        var req = new SceneRequest(0, 192, 108, 0.6);
+        double Fps(ISceneView? v) => GpuMath.Frames(b.RenderScene(IGpuBench.Warp, req, CancellationToken.None, null, v)).AvgFps;
+        WpfRunner.Run(() =>
+        {
+            TestsView.OffscreenScenes = true;
+            Fps(null); // прогрев
+            var shown = new List<double>();
+            var hidden = new List<double>();
+            // 13.12 q21: медиана из 3 под нагрузкой соседей (Warp считает на процессоре, главная рендерила в Blender) гуляла на 12 %
+            // сама по себе (без показа 65, 58, 59) - закон падал без вины окна. Теперь 5 пар через одну и лучший из каждого ряда:
+            // чужая нагрузка только отнимает кадры, лучший замер ближе всего к настоящей скорости. Показ быстрее - не ошибка.
+            for (var i = 0; i < 5; i++)
+            {
+                hidden.Add(Fps(null));
+                var w = TestsView.OpenScene(null, false);
+                w.SetTitle("закон");
+                try { shown.Add(Fps(w)); }
+                finally { ((ISceneHost)w).Close(); }
+            }
+            // окно действительно показывает кадр: картинка не пустая, в левом верхнем углу - тёмная плашка с белой надписью
+            D3D11Bench.CaptureShown = true;
+            var cw = TestsView.OpenScene(null, false);
+            cw.SetTitle("закон");
+            try { Fps(cw); }
+            finally { ((ISceneHost)cw).Close(); D3D11Bench.CaptureShown = false; }
+            var (img, iw, ih) = D3D11Bench.LastShown!.Value;
+            Assert.True(iw >= 200 && ih >= 100, $"{iw}x{ih}");
+            byte Lum(int x, int y) => (byte)((img[(y * iw + x) * 4] + img[(y * iw + x) * 4 + 1] * 2 + img[(y * iw + x) * 4 + 2]) / 4);
+            var plate = Enumerable.Range(14, 180).SelectMany(x => Enumerable.Range(14, 40).Select(y => Lum(x, y))).ToList();
+            Assert.True(plate.Count(v => v > 200) > 30, "белой надписи FPS нет");
+            Assert.True(plate.Count(v => v < 40) > plate.Count / 3, "тёмной плашки под надписью нет");
+            var scene = Enumerable.Range(0, iw).Select(x => Lum(x, ih - 20)).ToList();
+            Assert.True(scene.Max() - scene.Min() > 10, "в окне пусто");
+            Assert.True(shown.Max() / hidden.Max() >= 0.95, $"с показом {string.Join(",", shown.Select(x => x.ToString("F0")))}, без {string.Join(",", hidden.Select(x => x.ToString("F0")))}");
+            int Handles()
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                using var p = Process.GetCurrentProcess();
+                return p.HandleCount;
+            }
+            // Голое окно WPF в этой проверке само оставляет ~4 хэндла на открытие (проба: plain 740 -> 833 за 20 раз),
+            // поэтому закон сравнивает окно сцены с обычным окном: своё (дочернее окно, цепочка кадров) - не больше +10.
+            List<int> Series(Func<int, Window> open)
+            {
+                var l = new List<int>();
+                for (var i = 0; i < 20; i++)
+                {
+                    var w = open(i);
+                    w.Close();
+                    for (var k = 0; k < 5; k++) { WpfRunner.Pump(); Thread.Sleep(10); }
+                    l.Add(Handles());
+                }
+                return l;
+            }
+            var plain = Series(_ => { var w = new Window { Left = -20000, Top = -20000, Width = 480, Height = 270, ShowActivated = false, ShowInTaskbar = false,
+                WindowStartupLocation = WindowStartupLocation.Manual }; w.Show(); return w; });
+            var scenes = Series(i =>
+            {
+                var w = TestsView.OpenScene(null, i % 2 == 0);
+                Assert.True(w.IsOpen && w.Hwnd != 0);
+                Assert.Contains("FPS", w.Overlay(120, 8.3));
+                return w;
+            });
+            // шаг роста за открытие (медиана - сборщик мусора иногда отдаёт сразу пачку): у окна сцены не больше, чем у обычного, +1
+            static int Step(List<int> v) => v.Zip(v.Skip(1), (a, b) => b - a).OrderBy(x => x).ElementAt(v.Count / 2);
+            Assert.True(Step(scenes) <= Step(plain) + 1, $"окно сцены: {string.Join(",", scenes)}; обычное окно: {string.Join(",", plain)}");
+        });
     }
 }
