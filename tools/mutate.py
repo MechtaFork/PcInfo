@@ -222,7 +222,7 @@ MUTANTS = [
     (CORE + "DiskUsage/Mft.cs", '            if (!r.InUse) continue;\n', '', "MftLaws", "удалённые файлы в дереве"),
     (CORE + "DiskUsage/Mft.cs", 'if ((runs[i + lenBytes + offBytes] & 0x80) != 0) delta |= -1L << (8 * offBytes);', '', "MftLaws", "смещение отрезка без знака"),
     (CORE + "DiskUsage/Mft.cs", 'else if (type == AttrData && nameLen == 0) size = vLen;', 'else if (type == AttrData) size = vLen;', "MftLaws", "поток Zone.Identifier как размер"),
-    (CORE + "Tasks/TaskMath.cs", 'Math.Clamp(value, 0, 100));', 'value));', "Stage12bLaws", 'движок ГП больше 100 %'),
+    (CORE + "Tasks/TaskMath.cs", 'Math.Clamp(value, 0, 100));', 'value);', "Stage12bLaws", 'движок ГП больше 100 %'),   # q22m: лишняя скобка - не собирался
     (CORE + "Tasks/TaskMath.cs", 'Value: Math.Min(100, g.Sum(s => s.Percent))', 'Value: g.Sum(s => s.Percent)', "Stage12bLaws", 'движок без предела 100'),
     (CORE + "Tasks/TaskMath.cs", 'g => g.Max(e => e.Value));', 'g => g.Sum(e => e.Value));', "Stage12bLaws", 'тип движка - сумма, а не самый занятый'),
     (CORE + "Tasks/TaskMath.cs", 'if (!res.TryGetValue(g.Key.Pid, out var old) || v > old.Item1)', 'if (!res.TryGetValue(g.Key.Pid, out var old) || v < old.Item1)', "Stage12bLaws", 'ГП процесса - наименее занятый движок'),
