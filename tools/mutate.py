@@ -21,7 +21,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CORE = "src/PcInfo.Core/"
 APP = "src/PcInfo.App/"  # 12.12 q2: без этого имени мутанты этапа 10 роняли весь скрипт (NameError, «мутанты: код 1» без строки итога)
-BELOW_NORMAL = 0x00004000
+IDLE = 0x00000040  # 13.12: прогоны агентов только с приоритетом Idle (было BELOW_NORMAL - поднимало dotnet над Idle родителя)
 
 # (файл, было, стало, фильтр законов, что ломаем)
 MUTANTS = [
@@ -377,7 +377,7 @@ MUTANTS = [
 
 
 def sh(args, cwd, quiet=True):
-    return subprocess.run(args, cwd=cwd, creationflags=BELOW_NORMAL if os.name == "nt" else 0,
+    return subprocess.run(args, cwd=cwd, creationflags=IDLE if os.name == "nt" else 0,
                           stdout=subprocess.PIPE if quiet else None, stderr=subprocess.STDOUT if quiet else None, text=True,
                           encoding="utf-8", errors="replace")
 
