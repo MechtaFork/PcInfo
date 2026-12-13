@@ -1,0 +1,32 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Добавки «Сведений о ПК» к теме «Зимняя ночь» (winter-night): карточки, кнопки, поля, заголовок окна, подача.
+         Пишет tools/themes/export.mjs (репо Paint, ветка themes-10) - руками не править. Ключи одинаковы во всех темах. -->
+    <SolidColorBrush x:Key="CardBg" Color="#FF1E2937"/>
+    <SolidColorBrush x:Key="CardBorder" Color="#4D8FDCFF"/>
+    <Thickness x:Key="CardBorderWidth">1</Thickness>
+    <CornerRadius x:Key="CardRadius">14</CornerRadius>
+    <CornerRadius x:Key="CtlRadius">10</CornerRadius>
+    <CornerRadius x:Key="ChipRadius">14</CornerRadius>
+    <CornerRadius x:Key="BadgeRadius">9</CornerRadius>
+    <CornerRadius x:Key="NavRadius">10</CornerRadius>
+    <SolidColorBrush x:Key="BtnBg" Color="#1DFFFFFF"/>
+    <SolidColorBrush x:Key="BtnText" Color="#FFF6FBFF"/>
+    <SolidColorBrush x:Key="BtnBorder" Color="#29FFFFFF"/>
+    <SolidColorBrush x:Key="BtnHoverBg" Color="#21FFFFFF"/>
+    <SolidColorBrush x:Key="BtnShadow" Color="#00000000"/>
+    <SolidColorBrush x:Key="BevelHi" Color="#00000000"/>
+    <SolidColorBrush x:Key="BevelLo" Color="#00000000"/>
+    <SolidColorBrush x:Key="BevelHi2" Color="#00000000"/>
+    <SolidColorBrush x:Key="BevelLo2" Color="#00000000"/>
+    <SolidColorBrush x:Key="FieldBg" Color="#14FFFFFF"/>
+    <SolidColorBrush x:Key="FieldText" Color="#FFF6FBFF"/>
+    <SolidColorBrush x:Key="TitleBarBg" Color="#00000000"/>
+    <SolidColorBrush x:Key="TitleText" Color="#FFF6FBFF"/>
+    <SolidColorBrush x:Key="FlyoutHover" Color="#24FFFFFF"/>
+    <SolidColorBrush x:Key="FlyoutHoverText" Color="#FFF6FBFF"/>
+    <SolidColorBrush x:Key="NavCheckedBg" Color="#1DFFFFFF"/>
+    <Visibility x:Key="Brackets">Collapsed</Visibility>
+    <SolidColorBrush x:Key="WindowPattern" Color="Transparent"/>
+</ResourceDictionary>

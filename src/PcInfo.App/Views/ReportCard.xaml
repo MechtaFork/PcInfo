@@ -1,0 +1,23 @@
+<UserControl x:Class="PcInfo.App.Views.ReportCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:PcInfo.App.Controls"
+             xmlns:s="clr-namespace:PcInfo.App.Services">
+    <!-- Отчёт «мой ПК» картинкой: этот же элемент виден на странице «Отчёт» и рисуется в PNG.
+         DataContext - MainViewModel (ReportSections, ReportFooter). -->
+    <Border Background="{DynamicResource WindowBg}" Padding="22" CornerRadius="{DynamicResource CardRadius}">
+        <StackPanel>
+            <TextBlock Text="{Binding [Report.Title], Source={x:Static s:Loc.Instance}}" FontSize="26" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextPrimary}"/>
+            <TextBlock Style="{StaticResource Label}" Margin="0,2,0,14" Text="{Binding [Report.Intro], Source={x:Static s:Loc.Instance}}"/>
+            <ItemsControl ItemsSource="{Binding ReportSections}" ItemTemplate="{StaticResource SectionCardTemplate}" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <c:MasonryPanel ColumnWidth="400" Gap="12" MaxColumns="2"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <TextBlock Style="{StaticResource Label}" Margin="0,14,0,0" Text="{Binding ReportFooter}"/>
+        </StackPanel>
+    </Border>
+</UserControl>

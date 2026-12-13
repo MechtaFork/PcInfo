@@ -1,0 +1,22 @@
+# Проверки на домашнем Gitea (раннер ПК, метка windows). Копия .github/workflows/ci.yml,
+# отличия: runs-on: windows и без setup-* (у раннера нет прав ставить в Program Files,
+# .NET и Python на ПК уже стоят). Меняя проверки, править оба файла.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Законы и покрытие
+    runs-on: windows
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # Все законы, кроме 20 настоящих запусков окна (они идут перед выпуском на ПК), и
+      # покрытие по ветвям с порогами: ядро >= 90 %, весь код без окон >= 80 %.
+      - name: Законы xUnit и покрытие по ветвям
+        run: py -3.13 tools/coverage.py

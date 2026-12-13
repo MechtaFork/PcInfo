@@ -1,0 +1,8 @@
+bin/
+obj/
+dist/
+*.user
+.vs/
+TestResults/
+coverage/raw/
+coverage/*.xml

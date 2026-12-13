@@ -1,0 +1,331 @@
+<UserControl x:Class="PcInfo.App.Views.SearchView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:PcInfo.App.Services"
+             x:Name="Root">
+    <UserControl.Resources>
+        <Style x:Key="Cell" TargetType="TextBlock" BasedOn="{StaticResource Value}">
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+        </Style>
+        <Style x:Key="Num" TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+            <Setter Property="TextAlignment" Value="Right"/>
+        </Style>
+        <!-- Заголовок колонки: щелчок сортирует, повторный - обратно; стрелка у текущей -->
+        <Style x:Key="FindHead" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource TextDim}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="4" Padding="4,3,10,3">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource GlassBgHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <ContextMenu x:Key="RowMenu">
+            <MenuItem x:Name="MOpen" Header="{Binding [Find.Open], Source={x:Static s:Loc.Instance}}" Click="OnOpen"/>
+            <MenuItem Header="{Binding [Find.OpenFolder], Source={x:Static s:Loc.Instance}}" Click="OnOpenFolder"/>
+            <MenuItem Header="{Binding [Find.CopyPath], Source={x:Static s:Loc.Instance}}" Click="OnCopyPath"/>
+            <MenuItem Header="{Binding [Find.CopyName], Source={x:Static s:Loc.Instance}}" Click="OnCopyName"/>
+            <MenuItem Header="{Binding [Find.Properties], Source={x:Static s:Loc.Instance}}" Click="OnProperties"/>
+            <Separator/>
+            <MenuItem Header="{Binding [Find.Recycle], Source={x:Static s:Loc.Instance}}" Click="OnRecycle"/>
+        </ContextMenu>
+    </UserControl.Resources>
+
+    <Grid x:Name="Layout" Margin="0,0,8,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Строка поиска, фильтры, закладки -->
+        <Border x:Name="ToolCard" Grid.ColumnSpan="2" Style="{StaticResource Card}">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid x:Name="SearchBox">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <!-- Лупа - снаружи поля: внутренние поля у тем разные, значок поверх текста наезжал бы на буквы -->
+                        <TextBlock Style="{StaticResource Label}" Margin="2,0,10,0" VerticalAlignment="Center" FontFamily="{StaticResource IconFont}" FontSize="18" Text="&#xE721;"/>
+                        <TextBox x:Name="Search" Grid.Column="1" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" FontSize="16"
+                                 VerticalAlignment="Center" PreviewKeyDown="OnSearchKey" IsEnabled="{Binding HasIndex}"
+                                 ToolTip="{Binding [Find.Search.Hint], Source={x:Static s:Loc.Instance}}"/>
+                        <!-- Подсказка-заглушка: левый край ставится по месту текста внутри поля (AlignHint) -->
+                        <TextBlock x:Name="SearchHint" Grid.Column="1" Style="{StaticResource Label}" IsHitTestVisible="False" Margin="10,0,0,0" VerticalAlignment="Center"
+                                   HorizontalAlignment="Left" FontSize="16" TextTrimming="CharacterEllipsis"
+                                   Text="{Binding [Find.Search], Source={x:Static s:Loc.Instance}}" Visibility="{Binding Query, Converter={StaticResource EmptyToVis}}"/>
+                    </Grid>
+                    <WrapPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
+                        <ToggleButton x:Name="HistoryButton" Style="{StaticResource ToggleChip}" IsChecked="{Binding HistoryOpen}" Margin="0,2,6,2"
+                                      Content="{Binding [Find.History], Source={x:Static s:Loc.Instance}}" ToolTip="{Binding [Find.History.Hint], Source={x:Static s:Loc.Instance}}"/>
+                        <Button x:Name="BookmarkButton" Style="{StaticResource PillButton}" Margin="0,2,6,2" Command="{Binding AddBookmarkCommand}"
+                                Content="{Binding [Find.Bookmark.Add], Source={x:Static s:Loc.Instance}}" ToolTip="{Binding [Find.Bookmark.Hint], Source={x:Static s:Loc.Instance}}"/>
+                        <ToggleButton x:Name="OptionsButton" Style="{StaticResource ToggleChip}" IsChecked="{Binding OptionsOpen}" Margin="0,2,0,2"
+                                      Content="{Binding [Find.Options], Source={x:Static s:Loc.Instance}}" ToolTip="{Binding [Find.Options.Hint], Source={x:Static s:Loc.Instance}}"/>
+                    </WrapPanel>
+                    <Popup x:Name="HistoryPopup" IsOpen="{Binding HistoryOpen}" PlacementTarget="{Binding ElementName=HistoryButton}" Placement="Bottom"
+                           StaysOpen="False" AllowsTransparency="True" VerticalOffset="4">
+                        <Border Style="{StaticResource Flyout}" MinWidth="260" MaxWidth="520">
+                            <StackPanel>
+                                <ItemsControl ItemsSource="{Binding History}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource FlyoutItem}" Content="{Binding}"
+                                                    Command="{Binding DataContext.ApplyHistoryCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Border Height="1" Margin="6,4" Background="{DynamicResource GlassBorderStrong}"/>
+                                <Button Style="{StaticResource FlyoutItem}" Command="{Binding ClearHistoryCommand}"
+                                        Content="{Binding [Find.History.Clear], Source={x:Static s:Loc.Instance}}"/>
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+                </Grid>
+                <WrapPanel Margin="0,8,0,0">
+                    <ItemsControl ItemsSource="{Binding FilterOptions}" Focusable="False">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton Style="{StaticResource Chip}" GroupName="findfilter" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=OneWay}"
+                                             Command="{Binding DataContext.SelectFilterCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding Bookmarks}" Focusable="False">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,6,6">
+                                    <Button Style="{StaticResource PillButton}" Padding="10,3" ToolTip="{Binding Query}"
+                                            Command="{Binding DataContext.ApplyBookmarkCommand, ElementName=Root}" CommandParameter="{Binding}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE734;" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource PillButton}" Padding="6,3" Margin="2,0,0,0"
+                                            ToolTip="{Binding [Find.Bookmark.Remove], Source={x:Static s:Loc.Instance}}"
+                                            Command="{Binding DataContext.RemoveBookmarkCommand, ElementName=Root}" CommandParameter="{Binding}">
+                                        <TextBlock Text="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center"/>
+                                    </Button>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </WrapPanel>
+                <Grid Margin="0,2,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="StatusText" Style="{StaticResource Label}" Text="{Binding Status}" TextWrapping="Wrap"
+                                   Visibility="{Binding Status, Converter={StaticResource NullToCollapsed}}"/>
+                        <TextBlock Style="{StaticResource Label}" Text="{Binding ProgressText}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="40"
+                                   Visibility="{Binding ProgressText, Converter={StaticResource NullToCollapsed}}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource PillButton}" Margin="8,0,0,0" Command="{Binding CancelBuildCommand}"
+                                Visibility="{Binding Busy, Converter={StaticResource BoolToVis}}"
+                                Content="{Binding [Find.Cancel], Source={x:Static s:Loc.Instance}}"/>
+                        <Button x:Name="RebuildButton" Style="{StaticResource PillButton}" Margin="8,0,0,0" Command="{Binding BuildCommand}"
+                                Visibility="{Binding HasIndex, Converter={StaticResource BoolToVis}}" IsEnabled="{Binding Busy, Converter={StaticResource Not}}"
+                                Content="{Binding [Find.Rebuild], Source={x:Static s:Loc.Instance}}" ToolTip="{Binding [Find.Build.Hint], Source={x:Static s:Loc.Instance}}"/>
+                    </StackPanel>
+                </Grid>
+                <ProgressBar Height="4" IsIndeterminate="{Binding Busy}" Margin="0,6,0,0" Visibility="{Binding Busy, Converter={StaticResource BoolToVis}}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Настройки: что индексировать и показывать -->
+        <Border x:Name="OptionsCard" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource Card}" Visibility="{Binding OptionsOpen, Converter={StaticResource BoolToVis}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,12,0">
+                    <CheckBox Style="{StaticResource Tick}" Content="{Binding [Find.Hidden], Source={x:Static s:Loc.Instance}}" IsChecked="{Binding ShowHidden}" Margin="0,0,0,6"/>
+                    <CheckBox Style="{StaticResource Tick}" Content="{Binding [Find.System], Source={x:Static s:Loc.Instance}}" IsChecked="{Binding ShowSystem}" Margin="0,0,0,6"/>
+                    <CheckBox Style="{StaticResource Tick}" Content="{Binding [Find.Hotkey], Source={x:Static s:Loc.Instance}}" IsChecked="{Binding HotkeyOn}" Margin="0,0,0,10"/>
+                    <TextBlock Style="{StaticResource Label}" Text="{Binding IndexInfo}" TextWrapping="Wrap"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                    <TextBlock Style="{StaticResource Label}" TextWrapping="Wrap" Text="{Binding [Find.Roots], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBox Text="{Binding RootsEdit, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" Height="52" Margin="0,4,0,8" VerticalScrollBarVisibility="Auto"/>
+                    <TextBlock Style="{StaticResource Label}" TextWrapping="Wrap" Text="{Binding [Find.Exclude], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBox Text="{Binding ExcludeEdit, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" Height="52" Margin="0,4,0,4" VerticalScrollBarVisibility="Auto"/>
+                    <TextBlock Style="{StaticResource NoteText}" TextWrapping="Wrap" Text="{Binding [Find.Rescan], Source={x:Static s:Loc.Instance}}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Результаты -->
+        <Border x:Name="TableCard" Grid.Row="2" Style="{StaticResource Card}" Margin="0" Padding="10,8,6,8">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Grid x:Name="HeadRow" Margin="0,0,14,4" Visibility="{Binding HasIndex, Converter={StaticResource BoolToVis}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.3*"/>
+                        <ColumnDefinition x:Name="HFolder" Width="*"/>
+                        <ColumnDefinition Width="96"/>
+                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition x:Name="HCreated" Width="150"/>
+                        <ColumnDefinition x:Name="HAttr" Width="84"/>
+                    </Grid.ColumnDefinitions>
+                    <Button Grid.Column="0" Style="{StaticResource FindHead}" HorizontalContentAlignment="Stretch" Command="{Binding SortColumnCommand}" CommandParameter="{Binding Headers[0].Sort}" ToolTip="{Binding Headers[0].Hint}">
+                        <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Headers[0].Arrow}" FontFamily="{StaticResource IconFont}" FontSize="13" Margin="6,2,0,0"/><TextBlock Text="{Binding Headers[0].Text}" TextTrimming="CharacterEllipsis"/></DockPanel>
+                    </Button>
+                    <Button Grid.Column="1" Visibility="{Binding Compact, Converter={StaticResource BoolToCollapsedInverse}}" Style="{StaticResource FindHead}" HorizontalContentAlignment="Stretch" Command="{Binding SortColumnCommand}" CommandParameter="{Binding Headers[1].Sort}" ToolTip="{Binding Headers[1].Hint}">
+                        <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Headers[1].Arrow}" FontFamily="{StaticResource IconFont}" FontSize="13" Margin="6,2,0,0"/><TextBlock Text="{Binding Headers[1].Text}" TextTrimming="CharacterEllipsis"/></DockPanel>
+                    </Button>
+                    <Button Grid.Column="2" Style="{StaticResource FindHead}" HorizontalContentAlignment="Stretch" Command="{Binding SortColumnCommand}" CommandParameter="{Binding Headers[2].Sort}" ToolTip="{Binding Headers[2].Hint}">
+                        <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Headers[2].Arrow}" FontFamily="{StaticResource IconFont}" FontSize="13" Margin="4,2,0,0"/><TextBlock Text="{Binding Headers[2].Text}" TextAlignment="Right" TextTrimming="CharacterEllipsis"/></DockPanel>
+                    </Button>
+                    <Button Grid.Column="3" Style="{StaticResource FindHead}" HorizontalContentAlignment="Stretch" Command="{Binding SortColumnCommand}" CommandParameter="{Binding Headers[3].Sort}" ToolTip="{Binding Headers[3].Hint}">
+                        <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Headers[3].Arrow}" FontFamily="{StaticResource IconFont}" FontSize="13" Margin="4,2,0,0"/><TextBlock Text="{Binding Headers[3].Text}" TextTrimming="CharacterEllipsis"/></DockPanel>
+                    </Button>
+                    <Button Grid.Column="4" Visibility="{Binding Compact, Converter={StaticResource BoolToCollapsedInverse}}" Style="{StaticResource FindHead}" HorizontalContentAlignment="Stretch" Command="{Binding SortColumnCommand}" CommandParameter="{Binding Headers[4].Sort}" ToolTip="{Binding Headers[4].Hint}">
+                        <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Headers[4].Arrow}" FontFamily="{StaticResource IconFont}" FontSize="13" Margin="4,2,0,0"/><TextBlock Text="{Binding Headers[4].Text}" TextTrimming="CharacterEllipsis"/></DockPanel>
+                    </Button>
+                    <TextBlock Grid.Column="5" Visibility="{Binding Compact, Converter={StaticResource BoolToCollapsedInverse}}" Style="{StaticResource Label}" FontSize="13" FontWeight="SemiBold" Margin="4,4,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                               Text="{Binding Headers[5].Text}" ToolTip="{Binding Headers[5].Hint}"/>
+                </Grid>
+                <ListBox x:Name="Table" Grid.Row="1" ItemsSource="{Binding Results}" Background="Transparent" BorderThickness="0" Padding="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True" SelectionMode="Single"
+                         VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                         PreviewKeyDown="OnTableKey" PreviewMouseLeftButtonDown="OnTableDown" PreviewMouseMove="OnTableMove" MouseDoubleClick="OnTableDouble"
+                         Visibility="{Binding HasIndex, Converter={StaticResource BoolToVis}}">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="F" BorderThickness="1" CornerRadius="4" BorderBrush="Transparent" Background="Transparent"><ContentPresenter/></Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="F" Property="Background" Value="{DynamicResource GlassBgHover}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="F" Property="Background" Value="{DynamicResource GlassBgStrong}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                <Setter TargetName="F" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="4,3" Background="Transparent" MouseRightButtonUp="OnRowRight">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.3*"/>
+                                    <ColumnDefinition Width="{Binding DataContext.WFolder, ElementName=Root}"/>
+                                    <ColumnDefinition Width="96"/>
+                                    <ColumnDefinition Width="150"/>
+                                    <ColumnDefinition Width="{Binding DataContext.WCreated, ElementName=Root}"/>
+                                    <ColumnDefinition Width="{Binding DataContext.WAttr, ElementName=Root}"/>
+                                </Grid.ColumnDefinitions>
+                                <DockPanel Margin="0,0,10,0">
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="14" Margin="0,1,8,0"
+                                               Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                                    <TextBlock Style="{StaticResource Value}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Path}">
+                                        <Run Text="{Binding Before, Mode=OneWay}"/><Run Text="{Binding Match, Mode=OneWay}" FontWeight="Bold" Foreground="{DynamicResource Accent}"/><Run Text="{Binding After, Mode=OneWay}"/>
+                                    </TextBlock>
+                                </DockPanel>
+                                <TextBlock Grid.Column="1" Visibility="{Binding DataContext.Compact, ElementName=Root, Converter={StaticResource BoolToCollapsedInverse}}" Style="{StaticResource Cell}" Foreground="{DynamicResource TextDim}" Text="{Binding Folder}" ToolTip="{Binding Folder}"/>
+                                <TextBlock Grid.Column="2" Style="{StaticResource Num}" Text="{Binding Size}"/>
+                                <TextBlock Grid.Column="3" Style="{StaticResource Cell}" Text="{Binding Modified}"/>
+                                <TextBlock Grid.Column="4" Visibility="{Binding DataContext.Compact, ElementName=Root, Converter={StaticResource BoolToCollapsedInverse}}" Style="{StaticResource Cell}" Text="{Binding Created}"/>
+                                <TextBlock Grid.Column="5" Visibility="{Binding DataContext.Compact, ElementName=Root, Converter={StaticResource BoolToCollapsedInverse}}" Style="{StaticResource Cell}" Foreground="{DynamicResource TextDim}" Text="{Binding Attr}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Grid.Row="1" Style="{StaticResource NoteText}" Margin="4,8,0,0" TextWrapping="Wrap" Text="{Binding [Find.NoResults], Source={x:Static s:Loc.Instance}}"
+                           Visibility="{Binding NoResults, Converter={StaticResource BoolToVis}}"/>
+                <!-- Пустое состояние: индекса ещё нет - одна главная кнопка -->
+                <StackPanel x:Name="EmptyPanel" Grid.Row="1" Margin="8,8,8,0" MaxWidth="560" HorizontalAlignment="Left"
+                            Visibility="{Binding HasIndex, Converter={StaticResource BoolToCollapsedInverse}}">
+                    <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="30" Foreground="{DynamicResource Accent}" Margin="0,0,0,10"
+                               Visibility="{Binding Compact, Converter={StaticResource BoolToCollapsedInverse}}"/>
+                    <TextBlock Style="{StaticResource Value}" FontSize="15" TextWrapping="Wrap" Text="{Binding EmptyText}" LineHeight="22"/>
+                    <Button x:Name="BuildButton" Style="{StaticResource AccentButton}" Margin="0,14,0,0" HorizontalAlignment="Left" Command="{Binding BuildCommand}"
+                            IsEnabled="{Binding Busy, Converter={StaticResource Not}}"
+                            Content="{Binding [Find.Build], Source={x:Static s:Loc.Instance}}" ToolTip="{Binding [Find.Build.Hint], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource NoteText}" Margin="0,10,0,0" TextWrapping="Wrap" Text="{Binding [Find.Build.Hint], Source={x:Static s:Loc.Instance}}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Подробности, предпросмотр, действия -->
+        <Border x:Name="DetailCard" Grid.Row="2" Grid.Column="1" Style="{StaticResource Card}" Margin="12,0,0,0" Width="340" VerticalAlignment="Stretch"
+                Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <WrapPanel Margin="0,0,0,8">
+                        <Button Style="{StaticResource AccentButton}" Margin="0,0,6,6" Command="{Binding OpenCommand}"
+                                Content="{Binding [Find.Open], Source={x:Static s:Loc.Instance}}" ToolTip="{Binding [Find.Open.Hint], Source={x:Static s:Loc.Instance}}"/>
+                        <Button Style="{StaticResource PillButton}" Margin="0,0,6,6" Command="{Binding OpenFolderCommand}"
+                                Content="{Binding [Find.OpenFolder], Source={x:Static s:Loc.Instance}}" ToolTip="{Binding [Find.OpenFolder.Hint], Source={x:Static s:Loc.Instance}}"/>
+                        <Button Style="{StaticResource PillButton}" Margin="0,0,6,6" Click="OnCopyPath"
+                                Content="{Binding [Find.CopyPath], Source={x:Static s:Loc.Instance}}" ToolTip="{Binding [Find.CopyPath.Hint], Source={x:Static s:Loc.Instance}}"/>
+                        <Button Style="{StaticResource PillButton}" Margin="0,0,6,6" Command="{Binding RecycleSelectedCommand}"
+                                Content="{Binding [Find.Recycle], Source={x:Static s:Loc.Instance}}" ToolTip="{Binding [Find.Recycle.Hint], Source={x:Static s:Loc.Instance}}"/>
+                    </WrapPanel>
+                    <TextBlock Style="{StaticResource Value}" Text="{Binding Details}" TextWrapping="Wrap" LineHeight="20"/>
+                    <Image x:Name="PreviewImage" Margin="0,10,0,0" MaxHeight="220" Stretch="Uniform" HorizontalAlignment="Left" Visibility="Collapsed"/>
+                    <TextBlock Style="{StaticResource Label}" FontWeight="SemiBold" Margin="0,10,0,4" Text="{Binding [Find.Preview], Source={x:Static s:Loc.Instance}}"
+                               Visibility="{Binding Preview, Converter={StaticResource NullToCollapsed}}"/>
+                    <TextBlock Style="{StaticResource Label}" FontFamily="Consolas" FontSize="13" Text="{Binding Preview}" TextWrapping="Wrap"
+                               Visibility="{Binding Preview, Converter={StaticResource NullToCollapsed}}"/>
+                    <StackPanel Margin="0,10,0,0">
+                        <TextBlock Style="{StaticResource Label}" FontWeight="SemiBold" Text="{Binding [Find.Export.Hint], Source={x:Static s:Loc.Instance}}"/>
+                        <WrapPanel Margin="0,4,0,0">
+                            <Button Style="{StaticResource PillButton}" Margin="0,0,6,6" Click="OnCsv" Content="CSV"/>
+                            <Button Style="{StaticResource PillButton}" Margin="0,0,6,6" Click="OnTxt" Content="TXT"/>
+                            <Button Style="{StaticResource PillButton}" Margin="0,0,6,6" Click="OnEfu" Content="EFU"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

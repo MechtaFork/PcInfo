@@ -1,0 +1,21 @@
+<UserControl x:Class="PcInfo.App.Views.HardwareView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:PcInfo.App.Controls"
+             xmlns:s="clr-namespace:PcInfo.App.Services">
+    <Grid>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <ItemsControl ItemsSource="{Binding Sections}" ItemTemplate="{StaticResource SectionCardTemplate}"
+                          Margin="0,0,8,12" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <c:MasonryPanel ColumnWidth="400" Gap="12" MaxColumns="3"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+        </ScrollViewer>
+        <TextBlock Text="{Binding [Loading], Source={x:Static s:Loc.Instance}}" FontSize="15"
+                   Foreground="{DynamicResource TextDim}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}"/>
+    </Grid>
+</UserControl>

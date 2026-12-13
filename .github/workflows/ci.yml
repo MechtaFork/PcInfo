@@ -1,0 +1,23 @@
+# Проверки на GitHub. Копия .gitea/workflows/ci.yml, отличия: windows-latest и setup-*.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Laws and coverage
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: xUnit laws and branch coverage
+        run: py -3.13 tools/coverage.py

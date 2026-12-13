@@ -1,0 +1,240 @@
+<UserControl x:Class="PcInfo.App.Views.FoldersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:PcInfo.App.Services"
+             x:Name="Root">
+    <UserControl.Resources>
+        <Style x:Key="Cell" TargetType="TextBlock" BasedOn="{StaticResource Value}">
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+        </Style>
+        <Style x:Key="Head" TargetType="TextBlock" BasedOn="{StaticResource Label}">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+        </Style>
+        <DataTemplate x:Key="ChipTemplate">
+            <RadioButton Style="{StaticResource Chip}" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=OneWay}"/>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid x:Name="Layout" Margin="0,0,8,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Что показать и что сделать -->
+        <Border x:Name="ToolCard" Grid.ColumnSpan="2" Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource NoteText}" Margin="0,0,0,8" Text="{Binding [Bag.Note], Source={x:Static s:Loc.Instance}}"
+                           Visibility="{Binding Compact, Converter={StaticResource BoolToCollapsedInverse}}"/>
+                <WrapPanel>
+                    <Button x:Name="ReloadButton" Style="{StaticResource AccentButton}" Margin="0,0,6,6" Command="{Binding LoadCommand}" IsEnabled="{Binding Busy, Converter={StaticResource Not}}"
+                            Content="{Binding [Bag.Reload], Source={x:Static s:Loc.Instance}}" ToolTip="{Binding [Bag.Reload.Hint], Source={x:Static s:Loc.Instance}}"/>
+                    <Button Style="{StaticResource PillButton}" Margin="0,0,6,6" Click="OnOpenHive"
+                            Content="{Binding [Bag.OpenHive], Source={x:Static s:Loc.Instance}}" ToolTip="{Binding [Bag.OpenHive.Hint], Source={x:Static s:Loc.Instance}}"/>
+                    <Button Style="{StaticResource PillButton}" Margin="0,0,6,6" Click="OnCsv" Content="CSV" ToolTip="{Binding [Bag.Export.Hint], Source={x:Static s:Loc.Instance}}"
+                            Visibility="{Binding Compact, Converter={StaticResource BoolToCollapsedInverse}}"/>
+                    <Button Style="{StaticResource PillButton}" Margin="0,0,6,6" Click="OnHtml" Content="HTML" ToolTip="{Binding [Bag.Export.Hint], Source={x:Static s:Loc.Instance}}"
+                            Visibility="{Binding Compact, Converter={StaticResource BoolToCollapsedInverse}}"/>
+                    <Button Style="{StaticResource PillButton}" Margin="0,0,6,6" Click="OnJson" Content="JSON" ToolTip="{Binding [Bag.Export.Hint], Source={x:Static s:Loc.Instance}}"
+                            Visibility="{Binding Compact, Converter={StaticResource BoolToCollapsedInverse}}"/>
+                    <Button Style="{StaticResource PillButton}" Margin="0,0,6,6" Command="{Binding CleanSelectedCommand}" IsEnabled="{Binding CanClean}"
+                            Content="{Binding [Bag.Clean], Source={x:Static s:Loc.Instance}}" ToolTip="{Binding [Bag.Clean.Hint], Source={x:Static s:Loc.Instance}}"/>
+                </WrapPanel>
+                <Grid Margin="0,2,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MaxWidth="340" MinWidth="180"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="Search" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center"
+                             ToolTip="{Binding [Bag.Search.Hint], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Style="{StaticResource Label}" IsHitTestVisible="False" Margin="10,0,0,0" VerticalAlignment="Center"
+                               Text="{Binding [Bag.Search], Source={x:Static s:Loc.Instance}}" Visibility="{Binding Query, Converter={StaticResource EmptyToVis}}"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="10,6,0,0">
+                    <ToggleButton x:Name="FiltersButton" Style="{StaticResource ToggleChip}" IsChecked="{Binding FiltersOpen}"
+                                  Visibility="{Binding Compact, Converter={StaticResource BoolToVis}}"
+                                  Content="{Binding [Bag.Filters], Source={x:Static s:Loc.Instance}}" ToolTip="{Binding [Bag.Filters.Hint], Source={x:Static s:Loc.Instance}}"/>
+                    <ItemsControl ItemsSource="{Binding ModeOptions}" Focusable="False" Visibility="{Binding ShowFilters, Converter={StaticResource BoolToVis}}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton Style="{StaticResource Chip}" GroupName="bagmode" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=OneWay}"
+                                             Command="{Binding DataContext.SelectModeCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    </StackPanel>
+                </Grid>
+                <ItemsControl Margin="0,6,0,0" ItemsSource="{Binding KindOptions}" Focusable="False" Visibility="{Binding ShowFilters, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <RadioButton Style="{StaticResource Chip}" GroupName="bagkind" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=OneWay}"
+                                         Command="{Binding DataContext.SelectKindCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding PeriodOptions}" Focusable="False" Visibility="{Binding ShowFilters, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <RadioButton Style="{StaticResource Chip}" GroupName="bagperiod" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=OneWay}"
+                                         Command="{Binding DataContext.SelectPeriodCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ProgressBar Height="4" IsIndeterminate="{Binding Busy}" Margin="0,4,0,4" Visibility="{Binding Busy, Converter={StaticResource BoolToVis}}"/>
+                <TextBlock x:Name="StatusText" Style="{StaticResource Label}" Margin="0,4,0,0" Text="{Binding Status}" TextWrapping="Wrap" Visibility="{Binding Status, Converter={StaticResource NullToCollapsed}}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Временная шкала: открытия по дням за 30 дней -->
+        <Border x:Name="TimelineCard" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource Card}" Padding="16,8,16,8"
+                Visibility="{Binding Compact, Converter={StaticResource BoolToCollapsedInverse}}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Label}" FontWeight="SemiBold" Text="{Binding [Bag.Timeline], Source={x:Static s:Loc.Instance}}"/>
+                <ItemsControl Height="34" Margin="0,4,0,0" ItemsSource="{Binding Timeline}" Focusable="False">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Background="Transparent" ToolTip="{Binding Hint}" Margin="1,0">
+                                <Border VerticalAlignment="Bottom" CornerRadius="2" Background="{DynamicResource Accent}"
+                                        Height="{Binding Height, Converter={StaticResource BarHeight}, ConverterParameter=34}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <!-- Дерево или таблица -->
+        <Border x:Name="TableCard" Grid.Row="2" Style="{StaticResource Card}" Margin="0" Padding="10,8,6,8">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Grid Margin="4,0,14,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="{Binding WType}"/>
+                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition Width="48"/>
+                        <ColumnDefinition Width="{Binding WPresence}"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource Head}" Text="{Binding [Bag.Col.Path], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Grid.Column="1" Style="{StaticResource Head}" Text="{Binding [Bag.Col.Type], Source={x:Static s:Loc.Instance}}"
+                               Visibility="{Binding HideType, Converter={StaticResource BoolToCollapsedInverse}}"/>
+                    <TextBlock Grid.Column="2" Style="{StaticResource Head}" Text="{Binding [Bag.Col.When], Source={x:Static s:Loc.Instance}}"
+                               ToolTip="{Binding [Bag.Col.When.Hint], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Grid.Column="3" Style="{StaticResource Head}" Text="MRU" ToolTip="{Binding [Bag.Col.Mru.Hint], Source={x:Static s:Loc.Instance}}"/>
+                    <TextBlock Grid.Column="4" Style="{StaticResource Head}" Text="{Binding [Bag.Col.Presence], Source={x:Static s:Loc.Instance}}"
+                               Visibility="{Binding Compact, Converter={StaticResource BoolToCollapsedInverse}}"/>
+                </Grid>
+                <ListBox x:Name="Table" Grid.Row="1" ItemsSource="{Binding Rows}" Background="Transparent" BorderThickness="0" Padding="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True"
+                         VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" PreviewKeyDown="OnTableKey">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="F" BorderThickness="1" CornerRadius="4" BorderBrush="Transparent"><ContentPresenter/></Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                <Setter TargetName="F" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border x:Name="Row" Background="Transparent" CornerRadius="4" Padding="4,3" MouseLeftButtonDown="OnRow">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="{Binding DataContext.WType, ElementName=Root}"/>
+                                        <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="48"/>
+                                        <ColumnDefinition Width="{Binding DataContext.WPresence, ElementName=Root}"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid Margin="{Binding Indent, Converter={StaticResource ToLeftMargin}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="20"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="Arrow" Style="{StaticResource Label}" FontFamily="{StaticResource IconFont}" FontSize="13"
+                                                   VerticalAlignment="Top" Margin="0,2,0,0" Text="&#xE76C;" Visibility="Hidden"/>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock x:Name="Name" Style="{StaticResource Cell}" Text="{Binding Name}" ToolTip="{Binding Entry.Path}"/>
+                                            <TextBlock Style="{StaticResource Label}" FontSize="13" Text="{Binding Note}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                                                       Visibility="{Binding Note, Converter={StaticResource NullToCollapsed}}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Grid.Column="1" Style="{StaticResource Cell}" Text="{Binding Type}"
+                                               Visibility="{Binding DataContext.HideType, ElementName=Root, Converter={StaticResource BoolToCollapsedInverse}}"/>
+                                    <TextBlock Grid.Column="2" Style="{StaticResource Cell}" Text="{Binding When}"/>
+                                    <TextBlock Grid.Column="3" Style="{StaticResource Cell}" Text="{Binding Mru}"/>
+                                    <TextBlock x:Name="Pres" Grid.Column="4" Style="{StaticResource Cell}" Text="{Binding Presence}"
+                                               Visibility="{Binding DataContext.Compact, ElementName=Root, Converter={StaticResource BoolToCollapsedInverse}}"/>
+                                </Grid>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding CanExpand}" Value="True">
+                                    <Setter TargetName="Arrow" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                    <Setter TargetName="Arrow" Property="Text" Value="&#xE70D;"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsGone}" Value="True">
+                                    <Setter TargetName="Name" Property="TextDecorations" Value="Strikethrough"/>
+                                    <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource TextDim}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource GlassBgStrong}"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Grid.Row="1" Style="{StaticResource NoteText}" Margin="4,8,0,0" Text="{Binding [Bag.Empty], Source={x:Static s:Loc.Instance}}"
+                           Visibility="{Binding Rows.Count, Converter={StaticResource ZeroToVis}}"/>
+            </Grid>
+        </Border>
+
+        <!-- Подробности выбранной записи и сырые байты -->
+        <Border x:Name="DetailCard" Grid.Row="2" Grid.Column="1" Style="{StaticResource Card}" Margin="12,0,0,0" Width="430" VerticalAlignment="Stretch"
+                Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.ColumnSpan="2">
+                        <TextBlock Style="{StaticResource Value}" Text="{Binding Details}" TextWrapping="Wrap" LineHeight="20"/>
+                        <TextBlock Style="{StaticResource Label}" FontWeight="SemiBold" Margin="0,10,0,4" Text="{Binding [Bag.Raw], Source={x:Static s:Loc.Instance}}"
+                                   Visibility="{Binding Compact, Converter={StaticResource BoolToCollapsedInverse}}"/>
+                        <TextBlock Style="{StaticResource Label}" FontFamily="Consolas" FontSize="13" Text="{Binding Hex}" TextWrapping="NoWrap"
+                                   Visibility="{Binding Compact, Converter={StaticResource BoolToCollapsedInverse}}"/>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

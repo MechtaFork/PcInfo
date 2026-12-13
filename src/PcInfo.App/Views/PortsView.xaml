@@ -1,0 +1,197 @@
+<UserControl x:Class="PcInfo.App.Views.PortsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:PcInfo.App.Services"
+             xmlns:c="clr-namespace:PcInfo.App.Controls">
+    <UserControl.Resources>
+        <!-- Колонки таблицы портов: общие размеры для шапки и строк -->
+        <Style x:Key="Cell" TargetType="TextBlock" BasedOn="{StaticResource Value}">
+            <Setter Property="Margin" Value="0,0,10,0"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+        </Style>
+        <Style x:Key="Head" TargetType="TextBlock" BasedOn="{StaticResource Label}">
+            <Setter Property="Margin" Value="0,0,10,4"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <!-- Строки одной высоты: у служб без пути (svchost) строка была теснее строк с путём (ревью 30.10, В6). -->
+        <DataTemplate x:Key="PortRowTemplate">
+            <Grid Margin="0,3" MinHeight="40">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="92"/>
+                    <ColumnDefinition Width="1*"/>
+                    <ColumnDefinition Width="64"/>
+                    <ColumnDefinition Width="1.6*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource Cell}" Text="{Binding ProtoText}"/>
+                <TextBlock Grid.Column="1" Style="{StaticResource Cell}" Text="{Binding Local}"/>
+                <TextBlock Grid.Column="2" Style="{StaticResource Cell}" Text="{Binding Entry.Pid}"/>
+                <StackPanel Grid.Column="3">
+                    <TextBlock Style="{StaticResource Cell}" Text="{Binding Program}"/>
+                    <TextBlock Style="{StaticResource Label}" FontSize="13" Text="{Binding Path}"
+                               Visibility="{Binding Path, Converter={StaticResource NullToCollapsed}}"/>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="ConnRowTemplate">
+            <Grid Margin="0,3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="92"/>
+                    <ColumnDefinition Width="1*"/>
+                    <ColumnDefinition Width="1*"/>
+                    <ColumnDefinition Width="104"/>
+                    <ColumnDefinition Width="1*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource Cell}" Text="{Binding ProtoText}"/>
+                <TextBlock Grid.Column="1" Style="{StaticResource Cell}" Text="{Binding Local}"/>
+                <TextBlock Grid.Column="2" Style="{StaticResource Cell}" Text="{Binding Remote}"/>
+                <TextBlock Grid.Column="3" Style="{StaticResource Cell}" Text="{Binding Entry.State}"/>
+                <TextBlock Grid.Column="4" Style="{StaticResource Cell}" Text="{Binding Program}"/>
+            </Grid>
+        </DataTemplate>
+        <!-- Длинные таблицы - виртуализированным списком со своей прокруткой: 450 строк
+             без виртуализации раскладывались 2 секунды. -->
+        <Style x:Key="TableList" TargetType="ListBox">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="MaxHeight" Value="560"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+            <Setter Property="c:ScrollChain.IsEnabled" Value="True"/>
+            <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
+            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Focusable" Value="False"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <ContentPresenter/>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel Margin="0,0,8,12">
+                <!-- USB -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Ports.Usb], Source={x:Static s:Loc.Instance}}"/>
+                            <TextBlock Grid.Column="1" Style="{StaticResource Label}" VerticalAlignment="Center" Text="{Binding UsbCount}"/>
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding UsbRows}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,3">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="{Binding Indent, Converter={StaticResource ToGridLength}}"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock x:Name="N" Style="{StaticResource Value}" Text="{Binding Name}"/>
+                                                <TextBlock x:Name="D" Style="{StaticResource Label}" FontSize="13" Text="{Binding Details}"
+                                                           Visibility="{Binding Details, Converter={StaticResource NullToCollapsed}}"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsController}" Value="True">
+                                            <Setter TargetName="N" Property="FontWeight" Value="SemiBold"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Problem}" Value="True">
+                                            <Setter TargetName="D" Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                                            <Setter TargetName="D" Property="FontWeight" Value="SemiBold"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource NoteText}" Text="{Binding [Note.Nothing], Source={x:Static s:Loc.Instance}}"
+                                   Visibility="{Binding UsbEmpty, Converter={StaticResource BoolToVis}}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Слушающие порты -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Ports.Listening], Source={x:Static s:Loc.Instance}}"/>
+                        <TextBlock Style="{StaticResource NoteText}" Text="{Binding [Ports.ReadOnly], Source={x:Static s:Loc.Instance}}" Margin="0,2,0,8"/>
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*" MaxWidth="320"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Label}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                       Text="{Binding [Ports.Filter], Source={x:Static s:Loc.Instance}}"/>
+                            <TextBox Grid.Column="1" VerticalAlignment="Center" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}"/>
+                            <Button Grid.Column="3" Style="{StaticResource PillButton}" Command="{Binding ToggleConnectionsCommand}" Margin="10,0,0,0">
+                                <Grid>
+                                    <TextBlock Text="{Binding [Ports.ShowConnections], Source={x:Static s:Loc.Instance}}"
+                                               Visibility="{Binding ShowConnections, Converter={StaticResource BoolToCollapsedInverse}}"/>
+                                    <TextBlock Text="{Binding [Ports.HideConnections], Source={x:Static s:Loc.Instance}}"
+                                               Visibility="{Binding ShowConnections, Converter={StaticResource BoolToVis}}"/>
+                                </Grid>
+                            </Button>
+                        </Grid>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="92"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="64"/>
+                                <ColumnDefinition Width="1.6*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Head}" Text="{Binding [Ports.Proto], Source={x:Static s:Loc.Instance}}"/>
+                            <TextBlock Grid.Column="1" Style="{StaticResource Head}" Text="{Binding [Ports.Address], Source={x:Static s:Loc.Instance}}"/>
+                            <TextBlock Grid.Column="2" Style="{StaticResource Head}" Text="{Binding [Ports.Pid], Source={x:Static s:Loc.Instance}}"/>
+                            <TextBlock Grid.Column="3" Style="{StaticResource Head}" Text="{Binding [Ports.Process], Source={x:Static s:Loc.Instance}}"/>
+                        </Grid>
+                        <ListBox Style="{StaticResource TableList}" ItemsSource="{Binding ListeningRows}" ItemTemplate="{StaticResource PortRowTemplate}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Подключения - по кнопке -->
+                <Border Style="{StaticResource Card}" Visibility="{Binding ShowConnections, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [Ports.Connections], Source={x:Static s:Loc.Instance}}" Margin="0,0,0,8"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="92"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="104"/>
+                                <ColumnDefinition Width="1*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Head}" Text="{Binding [Ports.Proto], Source={x:Static s:Loc.Instance}}"/>
+                            <TextBlock Grid.Column="1" Style="{StaticResource Head}" Text="{Binding [Ports.Address], Source={x:Static s:Loc.Instance}}"/>
+                            <TextBlock Grid.Column="2" Style="{StaticResource Head}" Text="{Binding [Ports.Remote], Source={x:Static s:Loc.Instance}}"/>
+                            <TextBlock Grid.Column="3" Style="{StaticResource Head}" Text="{Binding [Ports.State], Source={x:Static s:Loc.Instance}}"/>
+                            <TextBlock Grid.Column="4" Style="{StaticResource Head}" Text="{Binding [Ports.Process], Source={x:Static s:Loc.Instance}}"/>
+                        </Grid>
+                        <ListBox Style="{StaticResource TableList}" ItemsSource="{Binding ConnectionRows}" ItemTemplate="{StaticResource ConnRowTemplate}"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+        <TextBlock Text="{Binding [Loading], Source={x:Static s:Loc.Instance}}" FontSize="15" Foreground="{DynamicResource TextDim}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}"/>
+    </Grid>
+</UserControl>

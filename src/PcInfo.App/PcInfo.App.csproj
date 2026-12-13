@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- П-611: NotifyIcon для оповещений о перегреве в трее; общие using WinForms/Drawing убраны, чтобы не спорили с WPF -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>12.0</LangVersion>
+    <RootNamespace>PcInfo.App</RootNamespace>
+    <AssemblyName>PcInfo</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <PublishSingleFile Condition="'$(PublishSingleFile)' == ''">false</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <SelfContained Condition="'$(SelfContained)' == ''">false</SelfContained>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+    <AssemblyTitle>PC Info</AssemblyTitle>
+    <Product>PC Info</Product>
+    <Company>PC Info</Company>
+    <Copyright>MIT</Copyright>
+    <!-- Версия в двух местах: здесь и в installer/PcInfo.iss (закон VersionLaws). -->
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\AppIcon.ico" />
+    <!-- Onest (OFL, Resources/Fonts/LICENSE.md) - шрифт темы «MechtaFork тёмная», без сети -->
+    <Resource Include="Resources\Fonts\Onest.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PcInfo.Core\PcInfo.Core.csproj" />
+    <ProjectReference Include="..\PcInfo.Platform\PcInfo.Platform.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+</Project>

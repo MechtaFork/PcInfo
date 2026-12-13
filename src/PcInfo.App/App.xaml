@@ -1,0 +1,15 @@
+<Application x:Class="PcInfo.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <ResourceDictionary>
+            <!-- Первым - словарь темы: ThemeService подменяет его по пути «/Themes/». -->
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/PcInfo;component/Resources/Themes/BrandDark.xaml"/>
+                <ResourceDictionary Source="pack://application:,,,/PcInfo;component/Resources/ThemeExtras/BrandDark.xaml"/>
+                <ResourceDictionary Source="pack://application:,,,/PcInfo;component/Resources/Templates.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
