@@ -2,14 +2,14 @@
 
 <img src="docs/images/icon.png" width="96" align="right" alt="Значок PcInfo">
 
-**Версия 1.0.0, ещё не выпущена** (ждёт проверки). Утилита для Windows: что внутри ПК - видеокарта,
+**Версия 1.0.0** ([скачать](https://github.com/MechtaFork/PcInfo/releases/latest)). Утилита для Windows: что внутри ПК - видеокарта,
 процессор, планки памяти, диски со SMART, материнская плата, мониторы и Windows; температуры и нагрузка
 живыми графиками с предупреждением о перегреве; USB-устройства и открытые сетевые порты с программой,
 которая держит каждый; тесты производительности как AnTuTu и AIDA64 (стресс и троттлинг процессора и
 видеокарты, баллы, кэш и память, диск, стабильность памяти, задержки, полный прогон с отчётом); отчёт «мой ПК»
 без серийников.
 
-[![Status](https://img.shields.io/badge/status-not_released-orange)](#) [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![WPF](https://img.shields.io/badge/.NET_8_WPF-512BD4?logo=dotnet&logoColor=white)](https://learn.microsoft.com/dotnet/desktop/wpf/) [![Built with Claude Code](https://img.shields.io/badge/Built_with-Claude_Code-D97757?logo=claude&logoColor=white)](https://claude.com/claude-code)
+[![Release](https://img.shields.io/badge/release-1.0.0-brightgreen)](https://github.com/MechtaFork/PcInfo/releases/latest) [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![WPF](https://img.shields.io/badge/.NET_8_WPF-512BD4?logo=dotnet&logoColor=white)](https://learn.microsoft.com/dotnet/desktop/wpf/) [![Built with Claude Code](https://img.shields.io/badge/Built_with-Claude_Code-D97757?logo=claude&logoColor=white)](https://claude.com/claude-code)
 
 Код, тесты и документация этого проекта написаны Claude (Anthropic) в Claude Code. Идеи, проверка и решения - Алексей.
 
@@ -55,7 +55,7 @@ LibreHardwareMonitor читает через драйвер [PawnIO](https://paw
 ## Сборка
 
 `tools/build.ps1` (нужны .NET 8 SDK и Inno Setup 6) кладёт в `dist/` `PcInfo.exe` (один файл),
-`PcInfo-1.0.0-portable.zip` и установщик `PcInfo-Setup-1.0.0.exe`. Выпусков на GitHub пока нет.
+`PcInfo-1.0.0-portable.zip` и установщик `PcInfo-Setup-1.0.0.exe`. Готовые сборки - на [странице выпусков](https://github.com/MechtaFork/PcInfo/releases/latest).
 
 ## Устройство
 

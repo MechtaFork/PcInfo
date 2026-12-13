@@ -2,13 +2,13 @@
 
 <img src="docs/images/icon.png" width="96" align="right" alt="PcInfo icon">
 
-**Version 1.0.0, not released yet** (waiting for review). A Windows utility that shows what is inside the PC:
+**Version 1.0.0** ([download](https://github.com/MechtaFork/PcInfo/releases/latest)). A Windows utility that shows what is inside the PC:
 graphics, processor, memory sticks, disks with SMART, motherboard, monitors and Windows; temperatures and load
 as live charts with an overheat warning; USB devices and open network ports with the program that holds each
 one; performance tests like AnTuTu and AIDA64 (CPU and GPU stress and throttling, scores, cache and memory,
 disk, memory stability, latency, a full run with a report); a "my PC" report without serial numbers.
 
-[![Status](https://img.shields.io/badge/status-not_released-orange)](#) [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![WPF](https://img.shields.io/badge/.NET_8_WPF-512BD4?logo=dotnet&logoColor=white)](https://learn.microsoft.com/dotnet/desktop/wpf/) [![Built with Claude Code](https://img.shields.io/badge/Built_with-Claude_Code-D97757?logo=claude&logoColor=white)](https://claude.com/claude-code)
+[![Release](https://img.shields.io/badge/release-1.0.0-brightgreen)](https://github.com/MechtaFork/PcInfo/releases/latest) [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![WPF](https://img.shields.io/badge/.NET_8_WPF-512BD4?logo=dotnet&logoColor=white)](https://learn.microsoft.com/dotnet/desktop/wpf/) [![Built with Claude Code](https://img.shields.io/badge/Built_with-Claude_Code-D97757?logo=claude&logoColor=white)](https://claude.com/claude-code)
 
 Code, tests and docs are written by Claude (Anthropic) in Claude Code. Ideas, testing and decisions - Alexey.
 
@@ -55,7 +55,7 @@ install it, it only shows whether it is installed.
 ## Build
 
 `tools/build.ps1` (needs .NET 8 SDK and Inno Setup 6) puts `PcInfo.exe` (single file),
-`PcInfo-1.0.0-portable.zip` and `PcInfo-Setup-1.0.0.exe` into `dist/`. There are no GitHub releases yet.
+`PcInfo-1.0.0-portable.zip` and `PcInfo-Setup-1.0.0.exe` into `dist/`. Ready builds are on the [releases page](https://github.com/MechtaFork/PcInfo/releases/latest).
 
 ## Layout
 
